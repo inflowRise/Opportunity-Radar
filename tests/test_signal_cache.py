@@ -1,7 +1,7 @@
 import json
 import tempfile
 import unittest
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,6 +16,14 @@ from src.cache import (
 )
 from src.models import RawSignal
 from src.scrapers.product_hunt import ProductHuntScraper
+
+
+def utc_today():
+    # The cache stamps entries with the UTC date (src/cache.py), so
+    # tests anchor "today" in UTC too. Local date.today() runs a day
+    # ahead between midnight and 06:00 in UTC+6, which made the
+    # prune/cap test fail in that window.
+    return datetime.now(timezone.utc).date()
 
 
 def make_signal(signal_id="hn_1", title="A title that must not be cached"):
@@ -50,7 +58,7 @@ class SignalCacheTests(unittest.TestCase):
         self.assertNotIn("url", entry)
 
     def test_drops_noisy_and_malformed_entries_on_load(self):
-        today = date.today().strftime(ISO_DATE_FORMAT)
+        today = utc_today().strftime(ISO_DATE_FORMAT)
         self.cache_path.write_text(
             json.dumps(
                 {
@@ -78,7 +86,7 @@ class SignalCacheTests(unittest.TestCase):
         )
 
     def test_prunes_stale_entries_and_enforces_cap(self):
-        today = date.today()
+        today = utc_today()
         stale = (today - timedelta(days=120)).strftime(ISO_DATE_FORMAT)
         recent = (today - timedelta(days=1)).strftime(ISO_DATE_FORMAT)
         self.cache_path.write_text(
@@ -278,7 +286,7 @@ class SheetsSignalCacheTests(unittest.TestCase):
         self.assertEqual(worksheet.values[1], ["keep", "me", "safe"])
 
     def test_shrinking_state_clears_stale_tail_rows(self):
-        today = date.today().strftime(ISO_DATE_FORMAT)
+        today = utc_today().strftime(ISO_DATE_FORMAT)
         header = list(SIGNAL_STATE_COLUMNS)
         worksheet = FakeWorksheet(
             "SignalState",
@@ -308,7 +316,7 @@ class SheetsSignalCacheTests(unittest.TestCase):
         self.assertEqual(worksheet.row_count, 3)
 
     def test_seeds_from_file_cache_when_tab_has_no_data(self):
-        today = date.today().strftime(ISO_DATE_FORMAT)
+        today = utc_today().strftime(ISO_DATE_FORMAT)
         self.cache_path.write_text(
             json.dumps(
                 {
