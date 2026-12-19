@@ -19,6 +19,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUN_LOCAL = REPO_ROOT / "scripts" / "run-local.ps1"
 REGISTER_TASK = REPO_ROOT / "scripts" / "register-local-task.ps1"
+RUN_BACKUP = REPO_ROOT / "scripts" / "run-backup-local.ps1"
+REGISTER_BACKUP_TASK = REPO_ROOT / "scripts" / "register-backup-task.ps1"
 
 
 class LocalRunnerScriptTests(unittest.TestCase):
@@ -67,6 +69,60 @@ class LocalRunnerScriptTests(unittest.TestCase):
 
     def test_register_task_script_exists(self):
         self.assertTrue(REGISTER_TASK.is_file())
+
+
+class LocalBackupScriptTests(unittest.TestCase):
+    """Pins for the local Dropbox backup runner/task (2026-12-19).
+
+    The backup runs on the owner's PC, not GitHub Actions: daily
+    20:15 after the radar run, catch up once if missed, never queue
+    per missed day, no restart on failure, and credential checks by
+    key name only (values never printed).
+    """
+
+    def test_run_backup_caches_process_handle_before_waiting(self):
+        script = RUN_BACKUP.read_text(encoding="utf-8")
+        handle_at = script.index("$ProcessHandle = $Process.Handle")
+        wait_at = script.index("$Process.WaitForExit($BackupTimeoutMinutes")
+        self.assertLess(handle_at, wait_at)
+        self.assertIn("$ExitCode = $Process.ExitCode", script)
+        self.assertIn("if ($null -eq $ExitCode)", script)
+
+    def test_run_backup_refuses_real_run_off_main(self):
+        script = RUN_BACKUP.read_text(encoding="utf-8")
+        self.assertIn("if (-not $DryRun -and $Branch -ne $ProductionBranch)",
+                      script)
+        self.assertIn("WARNING: dry-run backup from branch", script)
+        self.assertIn('"--dry-run"', script)
+        self.assertIn('"--force"', script)
+
+    def test_register_backup_task_defaults_and_catch_up_once(self):
+        script = REGISTER_BACKUP_TASK.read_text(encoding="utf-8")
+        self.assertIn('[string]$TaskName = "OpportunityRadarBackup"', script)
+        self.assertIn('[string]$DailyAt = "20:15"', script)
+        self.assertIn("-StartWhenAvailable", script)
+        self.assertIn("-WakeToRun", script)
+        self.assertIn("-MultipleInstances IgnoreNew", script)
+        self.assertNotIn("MultipleInstances Queue", script)
+        self.assertNotIn("-RestartCount", script)
+        self.assertIn("-LogonType Interactive", script)
+        self.assertIn("-RunLevel Limited", script)
+
+    def test_register_backup_task_checks_key_names_not_values(self):
+        script = REGISTER_BACKUP_TASK.read_text(encoding="utf-8")
+        for key in ("DROPBOX_APP_KEY", "DROPBOX_APP_SECRET",
+                    "DROPBOX_REFRESH_TOKEN"):
+            self.assertIn(key, script)
+        self.assertIn("values not shown", script)
+        self.assertIn("Missing or empty key(s) in .env", script)
+        # The verified-keys message lists names only.
+        self.assertIn("$($RequiredEnvKeys -join ', ')", script)
+
+    def test_backup_scripts_exist(self):
+        self.assertTrue(RUN_BACKUP.is_file())
+        self.assertTrue(REGISTER_BACKUP_TASK.is_file())
+        self.assertTrue((REPO_ROOT / "scripts" / "backup_to_dropbox.py").is_file())
+        self.assertTrue((REPO_ROOT / "scripts" / "dropbox_retention.py").is_file())
 
 
 if __name__ == "__main__":
