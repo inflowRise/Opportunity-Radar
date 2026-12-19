@@ -87,10 +87,7 @@ this one on workflow, this file wins — stop and ask the owner.
   `scripts/register-local-task.ps1`), the local Dropbox backup
   scripts (`scripts/backup_to_dropbox.py`,
   `scripts/dropbox_retention.py`, `scripts/run-backup-local.ps1`,
-  `scripts/register-backup-task.ps1`), a manual
-  dry-run-by-default radar workflow, and the CI test workflow.
-  Those two are the only GitHub workflows; there is no scheduled
-  GitHub run. The repository backup to Dropbox runs locally on
+  `scripts/register-backup-task.ps1`), and the CI test workflow. That is the only GitHub workflow; there is no scheduled GitHub run and no workflow that runs the radar pipeline. The repository backup to Dropbox runs locally on
   the owner's computer (daily 20:15 Windows Task Scheduler task
   from the production worktree, credentials in the gitignored
   `.env`), like the radar production run — never in GitHub
@@ -165,9 +162,7 @@ this one on workflow, this file wins — stop and ask the owner.
   - Do not re-add a schedule, live-result artifact upload, or
     personal defaults to the public workflows, and do not move
     the Dropbox backup back into GitHub Actions (hosted or
-    self-hosted): it is a local scheduled task. The public
-    radar workflow is manual-only and defaults to dry-run, so
-    live findings are not exposed in public logs or artifacts.
+    self-hosted): it is a local scheduled task. Do not add a workflow that runs the radar pipeline in GitHub Actions, so live findings are not exposed in public logs or artifacts.
 - Anyone else must be able to run their own copy with their
   own Gemini/OpenRouter API key, their own Google Sheet and
   service account, and their own optional email settings,
