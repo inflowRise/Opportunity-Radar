@@ -232,7 +232,7 @@ excluded from niche scoring.
 
 ### GitHub Actions
 - `.github/workflows/test.yml` — Offline CI verification.
-- `.github/workflows/radar.yml` — Manual dispatch only, dry-run by default; no schedule in this public repository. Scheduled live runs happen locally on the owner's PC from a `main` production worktree (see `AGENTS.md`, "Public code, local production run").
+- No GitHub workflow runs the radar pipeline (the former manual `radar.yml` was removed 2026-12-20). Scheduled live runs happen locally on the owner's PC from a `main` production worktree (see `AGENTS.md`, "Public code, local production run").
 - `scripts/run-local.ps1` — Local production runner (lock, log, fast-forward pull of `main`, sheets cache backend, timeout, once-per-day live guard: a successful live run records its date in `logs/last-successful-live-run.txt` and a later live invocation the same day skips cleanly, so a missed-start catch-up is never followed by a second append that day; failed runs record nothing, dry-runs are unblocked, `-Live -Force` is the deliberate re-run escape hatch). `scripts/register-local-task.ps1` — registers the daily Windows Task Scheduler task (wake from sleep, catch up once if missed regardless of days missed, no overlap, no auto-restart).
 
 ## 6. Standard Verification Commands
