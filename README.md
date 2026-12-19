@@ -251,10 +251,7 @@ python main.py --live
 The owner's daily live run executes **locally on Windows**, not in
 CI. Using a CI service as a scheduled production runner is outside
 what those platforms are intended for, so this project does not do
-it — and neither should your copy. The public
-`.github/workflows/radar.yml` workflow is **manual-only and defaults
-to dry-run**, and `.github/workflows/test.yml` is CI verification
-only.
+it — and neither should your copy. There is no GitHub workflow that runs the radar pipeline; `.github/workflows/test.yml` is CI verification only.
 
 Local production setup (Windows):
 
