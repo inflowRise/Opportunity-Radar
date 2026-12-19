@@ -21,9 +21,10 @@ their own copy with **their own** API keys and **their own** Google Sheet
 (see Quickstart below).
 
 **In this repository:** the pipeline code, tests, documentation, generic
-defaults, placeholder configuration (`.env.example`), a manual
-dry-run-by-default radar workflow, the CI test workflow, and the owner's
-repository-backup workflow.
+defaults, placeholder configuration (`.env.example`), the local-run and
+local-backup scripts, a manual dry-run-by-default radar workflow, and
+the CI test workflow. Those two are the only GitHub workflows; nothing
+here is scheduled on GitHub.
 
 **Not in this repository:** the owner's Google Sheet ID or link, Gemini /
 OpenRouter API keys, Google service-account JSON, email credentials,
@@ -47,9 +48,11 @@ stored state. Switching from `file` to `sheets` seeds the tab from the
 existing cache file on the first live run if that file is present, so
 momentum history carries over.
 The development clone's local cache is disposable and is not the
-production cache. The one scheduled run in this public repository is
-the owner's code/history backup to Dropbox — it never contains
-signals, results, or secrets. The owner's scheduled live runs execute
+production cache. The owner's code/history backup to Dropbox also
+runs locally on the owner's computer (daily Windows Task Scheduler
+task, credentials in the gitignored `.env`) — not in GitHub Actions —
+and never contains signals, results, or secrets. The owner's
+scheduled live runs execute
 locally on the owner's Windows PC, from a dedicated production
 worktree checked out on `main` (separate from the development clone),
 via Windows Task Scheduler and `scripts/run-local.ps1` — so merging
@@ -83,13 +86,13 @@ Opportunities are automatically routed into two separate tabs — **`FacebookAd`
 
 ```
 Opportunity-Radar/
-├── .github/workflows/       # Manual radar, CI test, and backup workflows
+├── .github/workflows/       # Manual radar + CI test workflows only (nothing scheduled)
 ├── .env.example             # Placeholder config — copy to .env with your own values
 ├── config/                 # Centralized configuration
 ├── data/                   # Offline mock signal dataset
 ├── output/                 # Local previews (gitignored)
 ├── src/                    # Scrapers, scoring, Sheets, alerting
-├── scripts/                # Local production runner + Task Scheduler registration
+├── scripts/                # Local radar runner, local Dropbox backup + Task Scheduler registration
 ├── AGENTS.md               # Authoritative workflow rules for IDEs & AI assistants
 ├── CLAUDE.md / GEMINI.md   # One-line bridges to AGENTS.md
 ├── context.md              # Portable project context & verified state
@@ -309,13 +312,13 @@ Run Jobs) with your own keys — not to a CI scheduler.
 Never put credentials in source files, commits, issues, or pull
 requests.
 
-> **Fork note — Dropbox backup:** `.github/workflows/backup.yml` is the
-> owner's repository-backup workflow and needs the owner's Dropbox
-> secrets plus a matching repository-level self-hosted Windows x64
-> runner. In your own fork, either configure your own runner and
-> `DROPBOX_APP_KEY` / `DROPBOX_APP_SECRET` / `DROPBOX_REFRESH_TOKEN`
-> secrets, or disable/delete that workflow, otherwise its scheduled and
-> push-triggered runs will fail or remain queued in your fork.
+> **Fork note — Dropbox backup:** the backup runs on your own
+> computer, not GitHub Actions, so a fork triggers nothing. To use it,
+> create your own Dropbox app (App folder access,
+> `files.content.write` + `files.metadata.read`, offline refresh
+> token), put `DROPBOX_APP_KEY` / `DROPBOX_APP_SECRET` /
+> `DROPBOX_REFRESH_TOKEN` in your gitignored `.env`, and register the
+> daily task with `scripts/register-backup-task.ps1` (see below).
 
 ---
 
@@ -400,20 +403,54 @@ git push -u origin HEAD
 
 The original checkpoint commit is `bb2f7426511c02d0f43ed9d76f6ecf7b5cb4c04a` in `main`'s history. Prefer a reviewed revert or recovery pull request when possible. Resetting and force-pushing `main` rewrites shared history and should be an emergency-only action after checking for newer work.
 
-### Independent automated backup — Dropbox operational
+### Independent automated backup — local process, Dropbox storage
 
-The workflow `.github/workflows/backup.yml` is active on `main` and configured with the required Dropbox repository Actions secrets. It:
+The backup process runs on the owner's own computer, **not GitHub
+Actions** (no hosted or self-hosted runner, no Actions secrets, no
+GitHub schedule). Windows Task Scheduler task `OpportunityRadarBackup`
+runs `scripts/run-backup-local.ps1` daily at **20:15 local time**
+(after the 20:00 radar run, while the PC is awake; a missed start
+catches up once, never one queued run per missed day) from the
+production worktree on `main`. It:
 
-- Runs daily at **02:17 UTC (08:17 Bangladesh time)**, on pushes to `main`, and by manual dispatch. Scheduled and push runs first check Dropbox and skip the upload when the current `main` commit is already backed up, so the daily run only uploads when `main` has changed and a push/schedule pair on the same day makes one bundle, not two; manual dispatch always backs up. The backup job uses a repository-level self-hosted Windows x64 runner and is time-capped at 10 minutes.
-- Checks out the complete Git history, creates a Git bundle containing available refs, and verifies the bundle before upload.
-- Refreshes a Dropbox access token at runtime and uploads the bundle to the Dropbox app folder.
-- Uses only the `contents: read` GitHub Actions permission; Dropbox credentials are read from repository Actions secrets, never stored in the repository.
+- Fetches `origin/main` and `origin/develop` (failing loudly if the
+  fetch fails, so a stale bundle never passes as current), creates a
+  Git bundle of `refs/remotes/origin/main`,
+  `refs/remotes/origin/develop` and tags, and verifies it before
+  upload. The bundle filename records the `origin/main` commit:
+  `Facebook-Ad-Niche-<UTC timestamp>-<sha12>-local<UTC timestamp>[-milestone].bundle`.
+- Checks Dropbox first and skips the upload when that `main` commit
+  is already backed up, so the daily run only uploads when `main`
+  has changed. `--force` uploads anyway; `--dry-run` fetches,
+  bundles, verifies and reports with no credentials and no Dropbox
+  calls; `--check-only` only reports whether `main` is backed up.
+- Refreshes a Dropbox access token at runtime and uploads the bundle
+  to the Dropbox app folder, then applies retention (below).
+  Credentials (`DROPBOX_APP_KEY` / `DROPBOX_APP_SECRET` /
+  `DROPBOX_REFRESH_TOKEN`) come from the gitignored `.env` in the
+  production worktree, never from the repository.
 
-**Setup completed (2026-12-15):** Dropbox app `GitHub-Backup-1-Niche` uses App folder access and the `files.content.write` scope. The three required repository Actions secrets are configured. For future credential rotation, authorize the same Dropbox app using OAuth 2 authorization-code flow with `token_access_type=offline`, then update `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, and `DROPBOX_REFRESH_TOKEN` together in GitHub Actions Secrets. Never put their values in the repository or chat.
+**Setup:** Dropbox app `GitHub-Backup-1-Niche` uses App folder access
+with `files.content.write` + `files.metadata.read`. Put the three
+`DROPBOX_*` values in the production worktree's `.env`, then register
+the task once from that worktree:
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-backup-task.ps1`
+(it verifies the branch and that the three keys are present, without
+printing values). For credential rotation, authorize the same Dropbox
+app with OAuth 2 authorization-code flow and
+`token_access_type=offline`, then update all three values together in
+the local `.env`. Never put their values in the repository or chat.
 
 References: [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide) and [Dropbox API upload endpoint](https://www.dropbox.com/developers/documentation/http/documentation#files-upload).
 
-**Self-hosted runner setup:** Register a repository-level Windows x64 runner with the default labels `self-hosted`, `Windows`, and `X64`. The runner must have Git for Windows (`bash` in `PATH`), Python 3.11 (`python` in `PATH`), Git, `curl`, and `jq`. Keep the runner online and trusted; a fork or other repository without a matching runner will queue this workflow but cannot run it.
+**History — earlier GitHub-hosted era (2026-12-15/16):** the backup
+originally ran as a GitHub Actions workflow (daily schedule, push and
+manual triggers, Actions secrets). That design was retired in favour
+of the local process above; a brief self-hosted-runner variant
+(2026-12-19) never executed because no runner was online, and its
+queued runs were abandoned. The evidence below is from the
+GitHub-hosted era and proves the bundle/retention logic the local
+script reuses.
 
 **Operational evidence (2026-12-15):** Manual `workflow_dispatch` run [#3 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49574424091) on `main` at commit `ebe26948`. The workflow created and verified the Git bundle, and Dropbox accepted `Facebook-Ad-Niche-20261215T152011Z-ebe26948e0fd-run49574424091.bundle` (78,615 bytes). The exact file was independently confirmed in `Apps/GitHub-Backup-1-Niche` (76.77 KB). This verifies a successful end-to-end manual backup.
 
@@ -423,7 +460,7 @@ References: [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide) an
 
 #### Backup retention (Dropbox free tier, 2 GB)
 
-So backups cannot fill the 2 GB free-tier account, `.github/scripts/dropbox_retention.py` runs after every successful upload and deletes old bundles from the app folder. A bundle is currently ~85 KB, so this is a guardrail for growth, not an emergency. Policy (owner-approved 2026-12-15):
+So backups cannot fill the 2 GB free-tier account, `scripts/dropbox_retention.py` runs after every successful upload and deletes old bundles from the app folder. A bundle is currently ~85 KB, so this is a guardrail for growth, not an emergency. Policy (owner-approved 2026-12-15):
 
 | Kept | Rule |
 |---|---|
@@ -432,19 +469,20 @@ So backups cannot fill the 2 GB free-tier account, `.github/scripts/dropbox_rete
 | Long-term | Newest backup of each of the last **8 ISO weeks** and each of the last **12 months** |
 | Hard caps | At most **40 bundles** and **512 MiB** total for this repository (25% of 2 GB); lowest-priority, oldest deleted first |
 
-A backup is a **milestone** (filename suffix `-milestone`) when it lands on `main` with a `v*`/`milestone*` tag, a `feat:`/`feature:`/`release:`/`milestone:` commit subject, or a change of 200+ lines across `src/`, `main.py`, or `config/` — i.e. a big change or feature upgrade, not a docs merge. Scheduled runs never earn the suffix. The restore-verified `ebe26948e0fd` bundle is pinned. Earlier big versions (`217f4a3` two-tab Sheets schema, `bb2f742` API-first scrapers) live inside every newer bundle's full history, so they need no separate bundle. Only files matching the exact bundle naming pattern are ever deleted, never the newest, just-uploaded, or pinned bundle; deletion uses `delete_v2` with `parent_rev`. Manual dispatch offers a `retention_dry_run` input that reports deletions without deleting.
+A backup is a **milestone** (filename suffix `-milestone`) when it lands on `main` with a `v*`/`milestone*` tag, a `feat:`/`feature:`/`release:`/`milestone:` commit subject, or a change of 200+ lines across `src/`, `main.py`, or `config/` — i.e. a big change or feature upgrade, not a docs merge. The local daily run evaluates the same criteria (it is the only backup path), while duplicate-skip still prevents re-uploading an unchanged `main`. The restore-verified `ebe26948e0fd` bundle is pinned. Earlier big versions (`217f4a3` two-tab Sheets schema, `bb2f742` API-first scrapers) live inside every newer bundle's full history, so they need no separate bundle. Only files matching the exact bundle naming pattern are ever deleted, never the newest, just-uploaded, or pinned bundle; deletion uses `delete_v2` with `parent_rev`. `--retention-dry-run` reports deletions without deleting. Retention recognises both `-run<digits>` bundle names from the GitHub-hosted era and `-local<digits>` names from the local backup.
 
 Retention listing uses the `files.metadata.read` Dropbox scope, which Dropbox enables automatically as a dependency of `files.content.write` (grey-checked in the App Console). The existing refresh token already carried it — the retention step verified live on 2026-12-15 and again in the scheduled run on 2026-12-16, with no re-authorization or secret change. `files.content.read` is not needed and stays unticked.
 
-**Backup scope and limitations:** The Git bundle preserves committed Git history and refs available to the workflow. It does not include local untracked/ignored files such as `.env` or `credentials.json`, GitHub Actions secrets, Google Sheets data, email records, or Git LFS objects. Keep secrets backed up separately and securely. This is a Git repository backup, not a full application/data backup.
+**Backup scope and limitations:** The Git bundle preserves committed Git history for `origin/main`, `origin/develop` and tags. It does not include local untracked/ignored files such as `.env` or `credentials.json`, Dropbox credentials, Google Sheets data, email records, or Git LFS objects. Keep secrets backed up separately and securely. This is a Git repository backup, not a full application/data backup.
 
 To restore from a downloaded bundle:
 
 ```bash
-git clone Facebook-Ad-Niche-YYYYMMDDTHHMMSSZ-SHA-runID.bundle Opportunity-Radar
+git clone Facebook-Ad-Niche-YYYYMMDDTHHMMSSZ-SHA-localYYYYMMDDHHMMSS.bundle Opportunity-Radar
 cd Opportunity-Radar
 git branch -a
-# Recover the other bundled branches (develop, backup/*, etc.) as local branches:
+# The bundle carries remote-tracking ref names, so the plain clone
+# may warn it looks empty; recover main/develop as local branches:
 git fetch origin 'refs/remotes/origin/*:refs/heads/restored/*'
 git branch -a
 ```
@@ -454,6 +492,6 @@ git branch -a
 ## 🔒 Security & Privacy
 
 - Keep `.env`, `credentials.json`, service-account keys, and generated `output/` files out of Git.
-- Use GitHub Actions secrets for automation credentials.
+- Automation credentials live only in the local gitignored `.env` (radar and Dropbox backup both run on your own computer); never store them in GitHub Actions secrets for this project.
 - Do not paste secrets into AI prompts, commits, issues, or pull requests.
 - Use dry-run mode during development to avoid unintended live Sheet writes and email sends.

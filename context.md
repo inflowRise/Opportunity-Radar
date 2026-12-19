@@ -89,43 +89,80 @@ git push -u origin HEAD
 
 Prefer a reviewed revert or recovery PR. The original checkpoint commit is `bb2f7426511c02d0f43ed9d76f6ecf7b5cb4c04a` in `main`'s history. Resetting `main` and force-pushing rewrites shared history; treat that as emergency-only, first checking whether newer commits or work must be preserved.
 
-### Step 7 — Independent automated backup (Dropbox; operational)
+### Step 7 — Independent automated backup (local process, Dropbox storage)
 
-Workflow: `.github/workflows/backup.yml`, active on `main`.
+Owner decision (2026-12-19): backups stay on Dropbox, but the backup
+process runs on the owner's own computer, **not GitHub Actions** — no
+hosted/self-hosted runner, no Actions schedule, no Actions secrets.
 
-Verified configuration:
-- Daily schedule: 02:17 UTC (08:17 Bangladesh time).
-- Push trigger for `main`.
-- Manual `workflow_dispatch`.
-- Full Git history checkout; creates a Git bundle with available refs and verifies it before upload.
-- Repository-level self-hosted Windows x64 runner, selected by the labels `self-hosted`, `Windows`, and `X64`; requires Git for Windows (`bash`), Python 3.11 (`python`), Git, `curl`, and `jq`.
-- Least-privilege GitHub Actions permission: `contents: read`.
-- Dropbox credentials are read only from repository Actions secrets; access tokens are refreshed at runtime.
-- Dropbox app: `GitHub-Backup-1-Niche`, App folder access, OAuth scope `files.content.write`.
-- Required Actions secrets configured: `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, `DROPBOX_REFRESH_TOKEN`.
+Local design (implemented on `develop`, transition pending — see below):
+- Windows Task Scheduler task `OpportunityRadarBackup`, daily **20:15
+  local** (after the 20:00 radar run), StartWhenAvailable catch-up
+  once (never one queued run per missed day), WakeToRun, battery
+  allowed, MultipleInstances IgnoreNew, no restart on failure,
+  Interactive/Limited principal, no stored password. Registered by
+  `scripts/register-backup-task.ps1` from the production worktree on
+  `main`; it checks the three `DROPBOX_*` key names are present and
+  non-empty in `.env` without printing values.
+- `scripts/run-backup-local.ps1` (lock + timestamped log under
+  `logs/`, named timeout, exit-code propagation; real runs refuse a
+  non-`main` branch, dry-runs may run from `develop` with a warning)
+  runs `scripts/backup_to_dropbox.py` (stdlib only).
+- The script fetches `origin/main` + `origin/develop` (fetch failure
+  is fatal), bundles `refs/remotes/origin/main`,
+  `refs/remotes/origin/develop` and tags, verifies the bundle, skips
+  the upload when that `main` sha12 is already on Dropbox
+  (`--force` overrides; `--dry-run` needs no credentials and makes
+  no Dropbox calls; `--check-only` exits 0/10), uploads to the
+  Dropbox app folder root, then applies retention via
+  `scripts/dropbox_retention.py` (`--retention-dry-run` reports
+  without deleting). Filename:
+  `Facebook-Ad-Niche-<UTC>-<sha12>-local<UTC>[-milestone].bundle`;
+  milestone criteria are evaluated on the local daily run too.
+- Dropbox credentials come from the production worktree's gitignored
+  `.env` (`DROPBOX_APP_KEY` / `DROPBOX_APP_SECRET` /
+  `DROPBOX_REFRESH_TOKEN`); app `GitHub-Backup-1-Niche`, App folder
+  access, scopes `files.content.write` + `files.metadata.read`.
 
-**Runner migration:** `.github/workflows/backup.yml` now targets the self-hosted Windows x64 runner. Live validation on that runner is pending; the earlier hosted-runner evidence below remains historical operational proof of the backup logic.
+**Transition state (honest, 2026-12-19):** the local code and docs
+are on `develop`; still pending on the owner's PC before this is
+operational — delete `.github/workflows/backup.yml` (and the old
+`.github/scripts/dropbox_retention.py`) locally, put the three
+`DROPBOX_*` values into the production `.env`, merge to `main` with
+owner approval, register `OpportunityRadarBackup`, and verify the
+first local upload on Dropbox. Until then `main` at `51870ea` is not
+yet backed up: the self-hosted variant merged earlier that day
+(PR #36) never executed — queued runs #29/#30 waited for a runner
+that was never online. Do not claim the local backup is operational
+until the first local upload is verified.
+
+**History — GitHub-hosted era (2026-12-15/16):** the backup
+originally ran as `.github/workflows/backup.yml` (daily 02:17 UTC,
+push to `main`, manual dispatch; `contents: read`; Actions secrets).
+Evidence below is from that era and proves the bundle/retention
+logic the local script reuses.
 
 **Operational proof (2026-12-15):** Manual workflow_dispatch run [#3 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49574424091) on `main` at commit `ebe26948`. The log confirms bundle creation and verification and Dropbox accepted `Facebook-Ad-Niche-20261215T152011Z-ebe26948e0fd-run49574424091.bundle` (78,615 bytes). The exact file was verified in Dropbox at `Apps/GitHub-Backup-1-Niche` (76.77 KB). Therefore the manual end-to-end backup path is operational.
 
-**Recovery / rotation:** If Dropbox authorization must be rotated, authorize the same Dropbox app with OAuth 2 authorization-code flow and `token_access_type=offline`, then update all three Actions secrets together. Never expose their values in Git, documentation, logs, screenshots, or chat.
+**Recovery / rotation:** If Dropbox authorization must be rotated, authorize the same Dropbox app with OAuth 2 authorization-code flow and `token_access_type=offline`, then update all three values together in the local `.env` (historically: Actions secrets). Never expose their values in Git, documentation, logs, screenshots, or chat.
 
 **Trigger validation complete:**
 - Push trigger: backup run [#4 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49585191194) automatically on the 2026-12-15 push to `main`.
 - Scheduled trigger: run [#9 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49704790768) via `schedule` on `main` (`4812bf4`) on 2026-12-16, starting 02:49 UTC / 08:49 Bangladesh time (about 32 minutes after the 02:17 UTC schedule — GitHub schedule delay). Dropbox accepted `Facebook-Ad-Niche-20261216T024933Z-4812bf409e07-run49704790768.bundle` (107,597 bytes); retention kept 7 bundles (651.03 KiB), deleted 0.
 - Post-rename manual run [#8 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49604383531) on 2026-12-15, confirming the backup survived the rename. Bundle filenames intentionally keep the `Facebook-Ad-Niche` prefix (retention pattern) — do not change it without dual-pattern retention first.
 
-**Backup retention (added 2026-12-15; verified live 2026-12-15/16):** Owner asked to limit Dropbox backups (2 GB free tier), keeping running versions plus main/milestone versions. Implemented in `.github/scripts/dropbox_retention.py`, run by `backup.yml` after each successful upload, unit-tested in `tests/test_backup_retention.py` (also run by the required `test` CI job). Keep the union of: latest 14 sequential backups; latest 12 milestone backups (newest bundle per milestone commit) plus pinned `ebe26948e0fd` (restore-verified, never auto-deleted); newest backup per ISO week for 8 weeks; newest per month for 12 months. Hard caps: 40 bundles and 512 MiB total for this repo (25% of 2 GB); lowest-priority/oldest deleted first; newest, just-uploaded, and pinned never deleted; only exact-pattern bundle files in the app-folder root are touched, deleted via `delete_v2` with `parent_rev`. Milestone = `-milestone` filename suffix, earned on push/manual (never scheduled) by a `v*`/`milestone*` tag on HEAD, a `feat:`/`feature:`/`release:`/`milestone:` subject in HEAD or the merged commits, or 200+ changed lines in `src/`/`main.py`/`config/` vs the first parent (validated against history: `bb2f742` = 553 lines, `217f4a3` = 284, docs merges = 0; those early big versions are inside every newer bundle's history). Manual dispatch has a `retention_dry_run` input. **Blocked on owner action before it can run live:** Dropbox app `GitHub-Backup-1-Niche` currently has only `files.content.write`; listing needs `files.metadata.read` ticked in the App Console Permissions, then re-authorization with `token_access_type=offline` and updating `DROPBOX_REFRESH_TOKEN` (old refresh tokens do not gain new scopes). Until a retention run is verified in Actions, do not claim retention is operational; uploads still succeed and the retention step fails loudly with instructions.
+**Backup retention (added 2026-12-15; verified live 2026-12-15/16):** Owner asked to limit Dropbox backups (2 GB free tier), keeping running versions plus main/milestone versions. Originally implemented in `.github/scripts/dropbox_retention.py` and run by `backup.yml`; now `scripts/dropbox_retention.py`, run by the local backup after each successful upload (recognising both `-run<digits>` and `-local<digits>` bundle names), unit-tested in `tests/test_backup_retention.py` (also run by the required `test` CI job). Keep the union of: latest 14 sequential backups; latest 12 milestone backups (newest bundle per milestone commit) plus pinned `ebe26948e0fd` (restore-verified, never auto-deleted); newest backup per ISO week for 8 weeks; newest per month for 12 months. Hard caps: 40 bundles and 512 MiB total for this repo (25% of 2 GB); lowest-priority/oldest deleted first; newest, just-uploaded, and pinned never deleted; only exact-pattern bundle files in the app-folder root are touched, deleted via `delete_v2` with `parent_rev`. Milestone = `-milestone` filename suffix, earned (push/manual in the GitHub era; the local daily run evaluates it too) by a `v*`/`milestone*` tag on HEAD, a `feat:`/`feature:`/`release:`/`milestone:` subject in HEAD or the merged commits, or 200+ changed lines in `src/`/`main.py`/`config/` vs the first parent (validated against history: `bb2f742` = 553 lines, `217f4a3` = 284, docs merges = 0; those early big versions are inside every newer bundle's history). Retention dry-run is `--retention-dry-run` locally (historically a manual-dispatch input). Retention was verified live in the GitHub-hosted era (2026-12-15/16), so the refresh token already carries `files.metadata.read`; the local path still needs its first verified upload (see transition state above).
 
-**Scope:** Git bundle covers committed Git history and refs fetched by the workflow. It excludes local ignored/untracked files (including `.env` and `credentials.json`), GitHub Actions secrets, external Google Sheets/email data, and Git LFS objects. Back up those separately and securely. This is not a full application/data backup.
+**Scope:** Git bundle covers committed Git history for `origin/main`, `origin/develop` and tags. It excludes local ignored/untracked files (including `.env` and `credentials.json`), Dropbox credentials, external Google Sheets/email data, and Git LFS objects. Back up those separately and securely. This is not a full application/data backup.
 
 Restore a downloaded bundle with:
 
 ```bash
-git clone Facebook-Ad-Niche-YYYYMMDDTHHMMSSZ-SHA-runID.bundle Opportunity-Radar
+git clone Facebook-Ad-Niche-YYYYMMDDTHHMMSSZ-SHA-localYYYYMMDDHHMMSS.bundle Opportunity-Radar
 cd Opportunity-Radar
 git branch -a
-# Recover the other bundled branches (develop, backup/*, etc.) as local branches:
+# The bundle carries remote-tracking ref names, so the plain clone
+# may warn it looks empty; recover main/develop as local branches:
 git fetch origin 'refs/remotes/origin/*:refs/heads/restored/*'
 git branch -a
 ```
@@ -140,7 +177,7 @@ Evidence, using the exact bundle from manual backup run #3 (`Facebook-Ad-Niche-2
 - `python run_test.py` passed (exit 0, all 5 steps) in a fresh venv with `requirements.txt` installed. The drill ran on Python 3.12.3; CI remains the Python 3.11 reference.
 - The original downloaded bundle and the real repository were not modified during the drill.
 
-Step 8 completion criteria are therefore met, and scheduled-trigger and push-trigger backup validation are also complete (see Step 7).
+Step 8 completion criteria are therefore met, and scheduled-trigger and push-trigger backup validation were complete for the GitHub-hosted era (see Step 7 history; the local backup still needs its first verified upload).
 
 ## 3. Multi-PC Development Workflow
 

@@ -1,4 +1,4 @@
-"""Unit tests for .github/scripts/dropbox_retention.py (stdlib only)."""
+"""Unit tests for scripts/dropbox_retention.py (stdlib only)."""
 
 import importlib.util
 import sys
@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SCRIPT = (Path(__file__).resolve().parent.parent
-          / ".github" / "scripts" / "dropbox_retention.py")
+          / "scripts" / "dropbox_retention.py")
 _spec = importlib.util.spec_from_file_location("dropbox_retention", SCRIPT)
 retention = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = retention
@@ -43,6 +43,23 @@ class ParseEntryTests(unittest.TestCase):
                        "run49585191194-milestone.bundle")
         self.assertTrue(retention.parse_entry(raw).milestone)
 
+    def test_parses_local_bundle_and_milestone(self):
+        # Local backups end in -local<digits>; old GitHub-era bundles
+        # end in -run<digits>. Both must parse for retention.
+        raw = {".tag": "file", "size": 123, "rev": "r2",
+               "name": "Facebook-Ad-Niche-20261219T141500Z-51870eabc811-"
+                       "local20261219141500.bundle",
+               "path_lower": "/facebook-ad-niche-20261219t141500z-"
+                             "51870eabc811-local20261219141500.bundle"}
+        entry = retention.parse_entry(raw)
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.sha12, "51870eabc811")
+        self.assertFalse(entry.milestone)
+
+        raw["name"] = ("Facebook-Ad-Niche-20261219T141500Z-51870eabc811-"
+                       "local20261219141500-milestone.bundle")
+        self.assertTrue(retention.parse_entry(raw).milestone)
+
     def test_ignores_non_bundles(self):
         for raw in (
             {".tag": "folder", "name": "subdir"},
@@ -68,17 +85,6 @@ class CheckShaTests(unittest.TestCase):
         self.assertIsNone(
             retention.newest_bundle_for_sha(entries, "000000000000"))
         self.assertIsNone(retention.newest_bundle_for_sha([], "abc123abc123"))
-
-
-class WorkflowCheckStepTests(unittest.TestCase):
-    def test_check_exit_code_is_guarded_against_bash_e(self):
-        # Regression: the first live run failed because bash -e killed
-        # the step on the check's exit 10 ("not backed up yet") before
-        # the status could be read. The call must stay ||-guarded.
-        workflow = (Path(__file__).resolve().parent.parent
-                    / ".github" / "workflows" / "backup.yml").read_text()
-        self.assertIn('--check-sha12 "$short_sha" || check_status=$?',
-                      workflow)
 
 
 class SelectRetentionTests(unittest.TestCase):

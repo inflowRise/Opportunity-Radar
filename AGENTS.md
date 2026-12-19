@@ -40,8 +40,8 @@ this one on workflow, this file wins — stop and ask the owner.
   named, environment-backed settings. Keep any default there;
   workflows should pass environment variables, secrets, or
   repository variables instead of repeating defaults. Secrets
-  come only from environment variables or GitHub secrets, never
-  from literals in code.
+  come only from environment variables or the local gitignored
+  `.env`, never from literals in code.
 - Fixed policy or domain values — score weights and bounds,
   batch sizes, timeouts, truncation limits, retryable status
   codes, endpoint templates, and track or status labels — belong
@@ -84,12 +84,18 @@ this one on workflow, this file wins — stop and ask the owner.
   It contains the code, tests, documentation, generic defaults,
   placeholder configuration (`.env.example`), the local-run
   scripts (`scripts/run-local.ps1`,
-  `scripts/register-local-task.ps1`), a manual
-  dry-run-by-default radar workflow, the CI test workflow, and
-  the owner's repository-backup workflow. The backup workflow
-  stays in this public repository by owner decision; it is the
-  only scheduled run here, and it backs up code/history only,
-  never signals, results, or secrets.
+  `scripts/register-local-task.ps1`), the local Dropbox backup
+  scripts (`scripts/backup_to_dropbox.py`,
+  `scripts/dropbox_retention.py`, `scripts/run-backup-local.ps1`,
+  `scripts/register-backup-task.ps1`), a manual
+  dry-run-by-default radar workflow, and the CI test workflow.
+  Those two are the only GitHub workflows; there is no scheduled
+  GitHub run. The repository backup to Dropbox runs locally on
+  the owner's computer (daily 20:15 Windows Task Scheduler task
+  from the production worktree, credentials in the gitignored
+  `.env`), like the radar production run — never in GitHub
+  Actions. It backs up code/history only (origin/main +
+  origin/develop + tags), never signals, results, or secrets.
 - It does not contain the owner's Google Sheet ID or link, API
   keys, Google service-account JSON, email credentials, Dropbox
   credentials, gathered signals, signal-cache state
@@ -157,7 +163,9 @@ this one on workflow, this file wins — stop and ask the owner.
     workflow: no interactive steps in the pipeline, and no
     reliance on development-clone files.
   - Do not re-add a schedule, live-result artifact upload, or
-    personal defaults to the public workflows. The public
+    personal defaults to the public workflows, and do not move
+    the Dropbox backup back into GitHub Actions (hosted or
+    self-hosted): it is a local scheduled task. The public
     radar workflow is manual-only and defaults to dry-run, so
     live findings are not exposed in public logs or artifacts.
 - Anyone else must be able to run their own copy with their

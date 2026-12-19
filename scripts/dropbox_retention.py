@@ -2,11 +2,16 @@
 """Dropbox backup retention for the Facebook-Ad-Niche repository bundles.
 
 Also answers the pre-upload duplicate check (--check-sha12): whether a
-bundle for a given commit already exists, so scheduled/push runs can
-skip re-uploading an unchanged main. Otherwise it runs after a
-successful bundle upload (see .github/workflows/backup.yml)
+bundle for a given commit already exists, so the local daily backup
+can skip re-uploading an unchanged main. Otherwise it runs after a
+successful bundle upload (see scripts/backup_to_dropbox.py, run
+locally on the owner's computer, not GitHub Actions)
 and deletes old bundles from the Dropbox app folder so the free-tier
 2 GB account does not fill up. Standard library only.
+
+Bundle names from the earlier GitHub-hosted era end in
+``-run<digits>``; local backups end in ``-local<digits>``. Both are
+accepted so old bundles stay under retention.
 
 Retention policy (owner-approved 2026-12-15):
   * Running / sequential: the latest 14 backups, whatever triggered them.
@@ -68,8 +73,8 @@ DROPBOX_REQUEST_TIMEOUT_SECONDS = 60
 DROPBOX_LIST_FOLDER_LIMIT = 2000
 # --check-sha12 exit codes: 0 = a bundle for that commit already
 # exists (skip the upload); 10 = none exists (back up now). Any other
-# non-zero exit is an error; the workflow then backs up anyway rather
-# than risk a missing backup over a failed check.
+# non-zero exit is an error; the local backup then backs up anyway
+# rather than risk a missing backup over a failed check.
 CHECK_EXIT_ALREADY_BACKED_UP = 0
 CHECK_EXIT_NOT_BACKED_UP = 10
 BUNDLE_FILENAME_PREFIX = "Facebook-Ad-Niche"
@@ -83,7 +88,7 @@ BUNDLE_RE = re.compile(
     r"^" + re.escape(BUNDLE_FILENAME_PREFIX) + r"-"
     r"(?P<ts>\d{8}T\d{6}Z)-"
     r"(?P<sha>[0-9a-f]{12})-"
-    r"run(?P<run>\d+)"
+    r"(?:run|local)(?P<run>\d+)"
     r"(?P<milestone>-milestone)?"
     r"(?: \(\d+\))?"  # Dropbox autorename suffix, if it ever happens
     r"\.bundle$"
@@ -374,7 +379,7 @@ def main(argv=None):
     parser.add_argument("--dry-run", action="store_true",
                         help="report what would be deleted, delete nothing")
     parser.add_argument("--just-uploaded", default="",
-                        help="filename uploaded by this workflow run")
+                        help="filename uploaded by this local backup run")
     parser.add_argument("--check-sha12", default="",
                         help="only check whether a bundle for this "
                              "12-char commit SHA already exists; exit "
@@ -386,8 +391,8 @@ def main(argv=None):
                  "DROPBOX_REFRESH_TOKEN"):
         secrets[name] = os.environ.get(name, "")
         if not secrets[name]:
-            print(f"::error::Required repository secret {name} is not "
-                  "configured.")
+            print(f"ERROR: Required Dropbox credential {name} is not "
+                  "set in the environment or the local .env file.")
             return 1
 
     try:
@@ -396,15 +401,15 @@ def main(argv=None):
                                  secrets["DROPBOX_REFRESH_TOKEN"])
         raw_entries = list_app_folder(token)
     except DropboxError as exc:
-        print(f"::error::Dropbox backup could not list the app folder "
+        print(f"ERROR: Dropbox backup could not list the app folder "
               f"(HTTP {exc.status}): {exc.summary}")
         if exc.missing_scope:
-            print("::error::The Dropbox app needs the files.metadata.read "
+            print("ERROR: The Dropbox app needs the files.metadata.read "
                   "scope for retention. In the Dropbox App Console, open "
-                  "GitHub-Backup-1-Niche > Permissions, tick "
+                  "your backup app > Permissions, tick "
                   "files.metadata.read (keep files.content.write), save, "
                   "then re-authorize the app with token_access_type=offline "
-                  "and update the DROPBOX_REFRESH_TOKEN GitHub secret.")
+                  "and update DROPBOX_REFRESH_TOKEN in the local .env.")
         return 1
 
     parsed, ignored = [], 0
@@ -447,20 +452,11 @@ def main(argv=None):
         lines.append(f"  {'would delete' if args.dry_run else 'delete'} "
                      f"{entry.name}")
     if len(keep) > MAX_BACKUPS or total_after > MAX_TOTAL_BYTES:
-        lines.append("::warning::Kept backups exceed a hard cap because "
+        lines.append("WARNING: Kept backups exceed a hard cap because "
                      "newest/pinned backups are never auto-deleted; "
                      "review the pinned list.")
     for line in lines:
         print(line)
-
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary_path:
-        try:
-            with open(summary_path, "a", encoding="utf-8") as handle:
-                handle.write("### Dropbox backup retention\n\n```\n")
-                handle.write("\n".join(lines) + "\n```\n")
-        except OSError:
-            pass
 
     if args.dry_run:
         return 0
@@ -471,10 +467,10 @@ def main(argv=None):
             delete_entry(token, entry)
         except DropboxError as exc:
             failures += 1
-            print(f"::error::Could not delete {entry.name} "
+            print(f"ERROR: Could not delete {entry.name} "
                   f"(HTTP {exc.status}): {exc.summary}")
     if failures:
-        print(f"::error::Retention deleted "
+        print(f"ERROR: Retention deleted "
               f"{len(delete) - failures} of {len(delete)} bundle(s); "
               "the backup upload itself already succeeded.")
         return 1
