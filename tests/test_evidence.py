@@ -1,10 +1,27 @@
 import unittest
 
-from src.evidence import annotate_signals, normalize_topic
+from src.evidence import (
+    annotate_signals,
+    build_evidence_clusters,
+    normalize_topic,
+)
 from src.models import RawSignal
 
 
 class EvidenceAnnotationTests(unittest.TestCase):
+    def test_clusters_summarize_independent_sources(self):
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Google Trends", "u/2", "Facebook Ads"),
+        ]
+
+        annotate_signals(signals)
+        cluster = build_evidence_clusters(signals)["portable air purifier"]
+
+        self.assertEqual(len(cluster.signals), 2)
+        self.assertEqual(cluster.independent_source_count, 2)
+        self.assertTrue(cluster.corroborated)
+
     def test_normalize_topic_removes_punctuation_and_stop_words(self):
         self.assertEqual(
             normalize_topic("How to Find Better Sleep-Tracking Tools!"),

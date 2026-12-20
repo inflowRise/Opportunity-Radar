@@ -5,7 +5,8 @@ scoring.  Later clustering and validation stages can consume the same fields.
 """
 
 import re
-from typing import Iterable, List
+from dataclasses import dataclass, field
+from typing import Dict, Iterable, List, Set
 
 from src.models import RawSignal
 
@@ -30,11 +31,47 @@ _TOPIC_STOP_WORDS = frozenset({
 TOPIC_TOKEN_LIMIT = 8
 
 
+@dataclass
+class EvidenceCluster:
+    """Signals sharing a normalized topic, with corroboration summaries."""
+
+    topic: str
+    signals: List[RawSignal] = field(default_factory=list)
+    source_names: Set[str] = field(default_factory=set)
+    evidence_types: Set[str] = field(default_factory=set)
+
+    @property
+    def independent_source_count(self) -> int:
+        return len(self.source_names)
+
+    @property
+    def corroborated(self) -> bool:
+        return self.independent_source_count >= 2
+
+
 def normalize_topic(value: str) -> str:
     """Return a stable, conservative key for grouping similar signal titles."""
     words = re.findall(r"[a-z0-9]+", value.lower())
     meaningful_words = [word for word in words if word not in _TOPIC_STOP_WORDS]
     return " ".join(meaningful_words[:TOPIC_TOKEN_LIMIT])
+
+
+def build_evidence_clusters(signals: Iterable[RawSignal]) -> Dict[str, EvidenceCluster]:
+    """Group annotated signals by normalized topic without changing them."""
+    clusters: Dict[str, EvidenceCluster] = {}
+    for signal in signals:
+        topic = signal.metadata.get(NORMALIZED_TOPIC_METADATA_KEY)
+        if not topic:
+            topic = normalize_topic(signal.title)
+        if not topic:
+            continue
+        cluster = clusters.setdefault(topic, EvidenceCluster(topic=topic))
+        cluster.signals.append(signal)
+        cluster.source_names.add(signal.metadata.get(SOURCE_NAME_METADATA_KEY, signal.source))
+        cluster.evidence_types.add(
+            signal.metadata.get(EVIDENCE_TYPE_METADATA_KEY, EVIDENCE_TYPE_DISCOVERY)
+        )
+    return clusters
 
 
 def annotate_signals(signals: Iterable[RawSignal]) -> List[RawSignal]:
