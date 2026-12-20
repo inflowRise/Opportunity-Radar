@@ -6,7 +6,7 @@
 
 ## ⚡ Key Highlights
 
-- **Zero-Cost & Free-Tier First**: Leverages free public data feeds (Reddit JSON, Google Trends RSS, Hacker News API, Product Hunt Atom, GitHub Trending, Wikipedia pageviews, YouTube Data API) plus the official Meta Ads Library API when configured and public Ad Library links for manual research.
+- **Zero-Cost & Free-Tier First**: Leverages free public data feeds (Reddit RSS with public JSON fallback, Google Trends RSS, Hacker News API, Product Hunt Atom, GitHub Trending, Wikipedia pageviews, YouTube Data API) plus the official Meta Ads Library API when configured and public Ad Library links for manual research.
 - **Dual AI Scoring with Fallback**: Primary scoring via **Google AI Studio (Gemini)** with automatic fallback to **OpenRouter** and an offline deterministic rule-based engine.
 - **Target Google Sheet Synchronization**: Automatically appends scored opportunities to the Google Sheet configured via the `GOOGLE_SHEET_ID` environment variable (no personal sheet ID is stored in this public repository).
 - **Daily Alert Digests**: Automated HTML & Plain-Text daily email digests with color-coded opportunity scores, hook angles, and direct competitor links.
