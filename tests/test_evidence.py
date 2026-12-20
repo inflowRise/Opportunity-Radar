@@ -1,10 +1,33 @@
 import unittest
 
-from src.evidence import annotate_signals
+from src.evidence import (
+    annotate_signals,
+    build_evidence_clusters,
+    normalize_topic,
+)
 from src.models import RawSignal
 
 
 class EvidenceAnnotationTests(unittest.TestCase):
+    def test_clusters_summarize_independent_sources(self):
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Google Trends", "u/2", "Facebook Ads"),
+        ]
+
+        annotate_signals(signals)
+        cluster = build_evidence_clusters(signals)["portable air purifier"]
+
+        self.assertEqual(len(cluster.signals), 2)
+        self.assertEqual(cluster.independent_source_count, 2)
+        self.assertTrue(cluster.corroborated)
+
+    def test_normalize_topic_removes_punctuation_and_stop_words(self):
+        self.assertEqual(
+            normalize_topic("How to Find Better Sleep-Tracking Tools!"),
+            "find better sleep tracking tools",
+        )
+
     def test_role_is_mapped_to_evidence_type(self):
         signal = RawSignal(
             id="1",
@@ -20,6 +43,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
 
         self.assertEqual(result.metadata["evidence_type"], "pain")
         self.assertEqual(result.metadata["source_name"], "r/example")
+        self.assertEqual(result.metadata["normalized_topic"], "repeated complaint")
 
     def test_existing_annotations_are_preserved(self):
         signal = RawSignal(
@@ -35,3 +59,18 @@ class EvidenceAnnotationTests(unittest.TestCase):
         result = annotate_signals([signal])[0]
 
         self.assertEqual(result.metadata["evidence_type"], "custom")
+
+    def test_existing_topic_annotation_is_preserved(self):
+        signal = RawSignal(
+            id="3",
+            title="Original title",
+            body="Details",
+            source="Example",
+            url="https://example.com/3",
+            track="AI/Tech",
+            metadata={"normalized_topic": "curated topic"},
+        )
+
+        result = annotate_signals([signal])[0]
+
+        self.assertEqual(result.metadata["normalized_topic"], "curated topic")

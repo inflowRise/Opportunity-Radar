@@ -4,12 +4,15 @@ This module deliberately enriches signals without changing collection or
 scoring.  Later clustering and validation stages can consume the same fields.
 """
 
-from typing import Iterable, List
+import re
+from dataclasses import dataclass, field
+from typing import Dict, Iterable, List, Set
 
 from src.models import RawSignal
 
 EVIDENCE_TYPE_METADATA_KEY = "evidence_type"
 SOURCE_NAME_METADATA_KEY = "source_name"
+NORMALIZED_TOPIC_METADATA_KEY = "normalized_topic"
 EVIDENCE_TYPE_PAIN = "pain"
 EVIDENCE_TYPE_DEMAND = "demand"
 EVIDENCE_TYPE_SATURATION = "saturation"
@@ -20,6 +23,55 @@ _EVIDENCE_TYPE_BY_ROLE = {
     "demand_signal": EVIDENCE_TYPE_DEMAND,
     "saturation_check": EVIDENCE_TYPE_SATURATION,
 }
+
+_TOPIC_STOP_WORDS = frozenset({
+    "a", "an", "and", "for", "from", "how", "in", "of", "on", "the",
+    "to", "with",
+})
+TOPIC_TOKEN_LIMIT = 8
+
+
+@dataclass
+class EvidenceCluster:
+    """Signals sharing a normalized topic, with corroboration summaries."""
+
+    topic: str
+    signals: List[RawSignal] = field(default_factory=list)
+    source_names: Set[str] = field(default_factory=set)
+    evidence_types: Set[str] = field(default_factory=set)
+
+    @property
+    def independent_source_count(self) -> int:
+        return len(self.source_names)
+
+    @property
+    def corroborated(self) -> bool:
+        return self.independent_source_count >= 2
+
+
+def normalize_topic(value: str) -> str:
+    """Return a stable, conservative key for grouping similar signal titles."""
+    words = re.findall(r"[a-z0-9]+", value.lower())
+    meaningful_words = [word for word in words if word not in _TOPIC_STOP_WORDS]
+    return " ".join(meaningful_words[:TOPIC_TOKEN_LIMIT])
+
+
+def build_evidence_clusters(signals: Iterable[RawSignal]) -> Dict[str, EvidenceCluster]:
+    """Group annotated signals by normalized topic without changing them."""
+    clusters: Dict[str, EvidenceCluster] = {}
+    for signal in signals:
+        topic = signal.metadata.get(NORMALIZED_TOPIC_METADATA_KEY)
+        if not topic:
+            topic = normalize_topic(signal.title)
+        if not topic:
+            continue
+        cluster = clusters.setdefault(topic, EvidenceCluster(topic=topic))
+        cluster.signals.append(signal)
+        cluster.source_names.add(signal.metadata.get(SOURCE_NAME_METADATA_KEY, signal.source))
+        cluster.evidence_types.add(
+            signal.metadata.get(EVIDENCE_TYPE_METADATA_KEY, EVIDENCE_TYPE_DISCOVERY)
+        )
+    return clusters
 
 
 def annotate_signals(signals: Iterable[RawSignal]) -> List[RawSignal]:
@@ -36,5 +88,9 @@ def annotate_signals(signals: Iterable[RawSignal]) -> List[RawSignal]:
             _EVIDENCE_TYPE_BY_ROLE.get(signal.source_role, EVIDENCE_TYPE_DISCOVERY),
         )
         signal.metadata.setdefault(SOURCE_NAME_METADATA_KEY, signal.source)
+        signal.metadata.setdefault(
+            NORMALIZED_TOPIC_METADATA_KEY,
+            normalize_topic(signal.title),
+        )
         annotated.append(signal)
     return annotated
