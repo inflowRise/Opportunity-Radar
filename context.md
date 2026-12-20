@@ -205,6 +205,7 @@ The project is developed alternately from two Windows PCs (institution PC and ho
 ### Pipeline Modules
 - `src/models.py` and `src/radar.py` — Data models and pipeline orchestration.
 - `src/scrapers/` — Public-signal collectors (Reddit, Google Trends, Hacker News, Product Hunt, GitHub Trending, Wikipedia pageviews, YouTube trends) and the official Meta Ads Archive API integration. The Meta scraper uses `META_ACCESS_TOKEN` when configured; without it, public Ad Library links are manual-research-only and excluded from scoring. Facebook Ads track also runs `wikipedia_pageviews.py` (keyless; seed-article momentum) and `youtube_trends.py` (needs the owner's `YOUTUBE_API_KEY`; dormant without it).
+- Reddit collection uses only the public Atom RSS feed. The unauthenticated JSON path is retired because Reddit blocks unauthenticated Data API traffic. Reddit OAuth/Data API code and settings are also retired because this project has no approved OAuth access. RSS has no engagement counts, so missing metrics remain absent. Requests are paced and a rate-limit response with Retry-After stops collection for the run.
 - `src/scoring/` — Gemini primary scorer, OpenRouter fallback, and deterministic mock scorer.
 - `src/cache.py` — Structured, bounded signal-state cache with file (default) and Google Sheets (`SignalState` tab) backends.
 - `src/sheets/` — Google Sheets schema, live client, and mock client.

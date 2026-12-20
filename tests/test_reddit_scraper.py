@@ -1,88 +1,52 @@
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import Mock, patch
 
+from config.constants import SOURCE_ROLE_PAIN_DISCOVERY
 from src.scrapers.reddit import RedditScraper
 
 
+RSS_FEED = b"""<feed xmlns="http://www.w3.org/2005/Atom">
+<entry><id>t3_abc123</id><title>Best creative testing structure</title>
+<link rel="self" href="https://www.reddit.com/feed"/>
+<link rel="alternate" href="https://www.reddit.com/r/FacebookAds/comments/abc123/testing/"/>
+<published>2026-01-01T10:00:00+00:00</published>
+<content type="html">&lt;p&gt;Looking for &amp;amp; advice on CPM.&lt;/p&gt;</content>
+</entry></feed>"""
+def response(status=200, content=b"", payload=None, headers=None):
+    result = Mock(status_code=status, content=content, headers=headers or {})
+    result.json.return_value = payload
+    return result
+
+
 class TestRedditScraperPriority(unittest.TestCase):
-    def test_oauth_is_dormant_and_public_json_is_primary(self):
-        scraper = RedditScraper(subreddits=["FacebookAds"], limit_per_sub=2)
-        json_response = MagicMock()
-        json_response.status_code = 200
-        json_response.json.return_value = {
-            "data": {
-                "children": [
-                    {
-                        "data": {
-                            "id": "abc123",
-                            "title": "Best creative testing structure",
-                            "selftext": "Looking for advice on CBO vs ABO.",
-                            "permalink": "/r/FacebookAds/comments/abc123/best_creative/",
-                            "score": 15,
-                            "num_comments": 4,
-                            "upvote_ratio": 0.92,
-                            "stickied": False,
-                        }
-                    }
-                ]
-            }
-        }
+    def setUp(self):
+        self.scraper = RedditScraper(subreddits=["FacebookAds"], limit_per_sub=2)
 
-        with patch("src.scrapers.reddit.settings") as mock_settings, patch(
-            "src.scrapers.reddit.requests.post"
-        ) as mock_post, patch(
-            "src.scrapers.reddit.requests.get", return_value=json_response
-        ) as mock_get:
-            mock_settings.reddit_client_id = "configured-id"
-            mock_settings.reddit_client_secret = "configured-secret"
-            mock_settings.reddit_user_agent = "OpportunityRadar/1.0"
+    @patch("src.scrapers.reddit.requests.post")
+    @patch("src.scrapers.reddit.requests.get")
+    def test_rss_primary_without_auth_or_invented_metrics(self, get, post):
+        get.return_value = response(content=RSS_FEED)
+        signals = self.scraper.fetch_signals()
 
-            signals = scraper.fetch_signals()
+        post.assert_not_called()
+        get.assert_called_once()
+        self.assertIn("hot/.rss", get.call_args.args[0])
+        self.assertNotIn("auth", get.call_args.kwargs)
+        signal, = signals
+        self.assertEqual(signal.id, "reddit_FacebookAds_abc123")
+        self.assertEqual(signal.source, "r/FacebookAds")
+        self.assertEqual(signal.source_role, SOURCE_ROLE_PAIN_DISCOVERY)
+        self.assertEqual(signal.body, "Looking for & advice on CPM.")
+        self.assertEqual(signal.published_at, "2026-01-01T10:00:00+00:00")
+        self.assertIn("buyer_intent", signal.intent_tags)
+        self.assertEqual(signal.engagement_velocity, {})
+        self.assertEqual(signal.metadata, {"subreddit": "FacebookAds", "feed": "rss"})
 
-        mock_post.assert_not_called()
-        mock_get.assert_called_once()
-        called_url = mock_get.call_args[0][0]
-        self.assertIn("www.reddit.com/r/FacebookAds/hot.json", called_url)
-        self.assertEqual(len(signals), 1)
-        self.assertEqual(signals[0].id, "reddit_FacebookAds_abc123")
-
-    def test_public_json_403_falls_back_to_rss_without_oauth(self):
-        scraper = RedditScraper(subreddits=["FacebookAds"], limit_per_sub=2)
-        blocked_response = MagicMock()
-        blocked_response.status_code = 403
-
-        rss_response = MagicMock()
-        rss_response.status_code = 200
-        rss_response.content = (
-            b'<?xml version="1.0" encoding="UTF-8"?>'
-            b'<feed xmlns="http://www.w3.org/2005/Atom">'
-            b"<entry>"
-            b"<title>CPM spike on broad targeting</title>"
-            b'<link href="https://www.reddit.com/r/FacebookAds/comments/rss1/cpm_spike/"/>'
-            b"<id>t3_rss1</id>"
-            b"<content>Anyone else seeing CPMs jump?</content>"
-            b"</entry>"
-            b"</feed>"
-        )
-
-        with patch("src.scrapers.reddit.settings") as mock_settings, patch(
-            "src.scrapers.reddit.requests.post"
-        ) as mock_post, patch(
-            "src.scrapers.reddit.requests.get",
-            side_effect=[blocked_response, rss_response],
-        ) as mock_get:
-            mock_settings.reddit_client_id = "configured-id"
-            mock_settings.reddit_client_secret = "configured-secret"
-            mock_settings.reddit_user_agent = "OpportunityRadar/1.0"
-
-            signals = scraper.fetch_signals()
-
-        mock_post.assert_not_called()
-        self.assertEqual(mock_get.call_count, 2)
-        self.assertIn("hot.json", mock_get.call_args_list[0][0][0])
-        self.assertIn("hot/.rss", mock_get.call_args_list[1][0][0])
-        self.assertEqual(len(signals), 1)
-        self.assertEqual(signals[0].source, "r/FacebookAds (RSS)")
+    @patch("src.scrapers.reddit.requests.get")
+    def test_retry_after_stops_collection(self, get):
+        get.return_value = response(status=429, headers={"Retry-After": "60"})
+        self.assertEqual(self.scraper.fetch_signals(), [])
+        get.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -1,17 +1,15 @@
 import re
+import time
 import xml.etree.ElementTree as ET
-from typing import List, Optional
-import requests
+from html.parser import HTMLParser
 from http import HTTPStatus
+from typing import Any, Dict, List, Optional
 
-from config.constants import (
-    BROWSER_USER_AGENT,
-    SOURCE_ROLE_PAIN_DISCOVERY,
-    TRACK_LABEL_FACEBOOK_ADS,
-)
-from config.settings import settings
-from src.scrapers.base import BaseScraper, logger
+import requests
+
+from config.constants import BROWSER_USER_AGENT, SOURCE_ROLE_PAIN_DISCOVERY, TRACK_LABEL_FACEBOOK_ADS
 from src.models import RawSignal
+from src.scrapers.base import BaseScraper, logger
 
 
 DEFAULT_INTENT_TAG = "community_discussion"
@@ -24,48 +22,46 @@ BUYER_PAIN_KEYWORDS = {
 
 def _extract_intent_tags(text: str) -> List[str]:
     lowered = text.lower()
-    tags: List[str] = []
-    for tag, keywords in BUYER_PAIN_KEYWORDS.items():
-        if any(kw in lowered for kw in keywords):
-            tags.append(tag)
-    return tags or [DEFAULT_INTENT_TAG]
+    return [
+        tag for tag, keywords in BUYER_PAIN_KEYWORDS.items()
+        if any(keyword in lowered for keyword in keywords)
+    ] or [DEFAULT_INTENT_TAG]
+
+
+class _FeedTextParser(HTMLParser):
+    """Extract readable text from Reddit's HTML-encoded Atom content."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: List[str] = []
+
+    def handle_data(self, data: str) -> None:
+        self.parts.append(data)
+
+
+def _feed_text(content: str) -> str:
+    parser = _FeedTextParser()
+    parser.feed(content)
+    parser.close()
+    return " ".join(" ".join(parser.parts).split())
 
 
 class RedditScraper(BaseScraper):
+    """Read Reddit's public Atom feed.
+
+    Reddit JSON and OAuth/Data API paths are intentionally retired because
+    unauthenticated JSON is blocked and OAuth is not enabled for this project.
     """
-    Public-feed-first Reddit scraper:
-    1. Fetches public Reddit JSON (.json) as the primary source.
-    2. Falls back to public Reddit RSS (.rss) if blocked or rate-limited (403/429).
-    (OAuth2 API support is dormant and not used.)
-    """
-    OAUTH_TOKEN_URL = "https://www.reddit.com/api/v1/access_token"
-    OAUTH_HOT_URL_TEMPLATE = "https://oauth.reddit.com/r/{subreddit}/hot?limit={limit}"
-    PUBLIC_HOT_JSON_URL_TEMPLATE = (
-        "https://www.reddit.com/r/{subreddit}/hot.json?limit={limit}"
-    )
-    PUBLIC_HOT_RSS_URL_TEMPLATE = (
-        "https://www.reddit.com/r/{subreddit}/hot/.rss?limit={limit}"
-    )
-    PERMALINK_URL_TEMPLATE = "https://reddit.com{permalink}"
+
+    PUBLIC_HOT_RSS_URL_TEMPLATE = "https://www.reddit.com/r/{subreddit}/hot/.rss?limit={limit}"
     ATOM_NAMESPACE = "http://www.w3.org/2005/Atom"
+    POST_ID_PATTERN = re.compile(r"(?:^t3_|/comments/)([a-zA-Z0-9]+)")
     DEFAULT_LIMIT_PER_SUBREDDIT = 8
     REQUEST_TIMEOUT_SECONDS = 8
+    MIN_REQUEST_INTERVAL_SECONDS = 2
     MAX_BODY_CHARS = 1200
     COMMENT_ENGAGEMENT_WEIGHT = 2
-    ACCEPT_HEADER = (
-        "application/json,text/html,application/xhtml+xml,"
-        "application/xml;q=0.9,*/*;q=0.8"
-    )
-    ACCEPT_LANGUAGE_HEADER = "en-US,en;q=0.5"
-    FALLBACK_HTTP_STATUSES = (
-        HTTPStatus.FORBIDDEN,
-        HTTPStatus.TOO_MANY_REQUESTS,
-    )
-    DEFAULT_HEADERS = {
-        "User-Agent": BROWSER_USER_AGENT,
-        "Accept": ACCEPT_HEADER,
-        "Accept-Language": ACCEPT_LANGUAGE_HEADER,
-    }
+    DEFAULT_HEADERS = {"User-Agent": BROWSER_USER_AGENT}
 
     def __init__(
         self,
@@ -76,139 +72,95 @@ class RedditScraper(BaseScraper):
         super().__init__(name=f"Reddit-{','.join(subreddits)}", track=track)
         self.subreddits = subreddits
         self.limit = limit_per_sub
-        self._oauth_token: Optional[str] = None
+        self._last_request_at: Optional[float] = None
 
-    def _get_oauth_token(self) -> Optional[str]:
-        if self._oauth_token:
-            return self._oauth_token
-        if not (settings.reddit_client_id and settings.reddit_client_secret):
+    def _request(self, url: str) -> requests.Response:
+        if self._last_request_at is not None:
+            elapsed = time.monotonic() - self._last_request_at
+            delay = self.MIN_REQUEST_INTERVAL_SECONDS - elapsed
+            if delay > 0:
+                time.sleep(delay)
+        self._last_request_at = time.monotonic()
+        return requests.get(url, headers=self.DEFAULT_HEADERS, timeout=self.REQUEST_TIMEOUT_SECONDS)
+
+    def _signal(
+        self,
+        sub: str,
+        post_id: str,
+        title: str,
+        body: str,
+        url: str,
+        feed: str,
+        metrics: Optional[Dict[str, Any]] = None,
+        published_at: Optional[str] = None,
+    ) -> Optional[RawSignal]:
+        if not post_id or not title or not url:
             return None
-
-        try:
-            resp = requests.post(
-                self.OAUTH_TOKEN_URL,
-                auth=(settings.reddit_client_id, settings.reddit_client_secret),
-                data={"grant_type": "client_credentials"},
-                headers={"User-Agent": settings.reddit_user_agent},
-                timeout=self.REQUEST_TIMEOUT_SECONDS,
+        body = body[:self.MAX_BODY_CHARS]
+        engagement = dict(metrics or {})
+        if "score" in engagement and "num_comments" in engagement:
+            engagement["engagement_score"] = (
+                engagement["score"] + engagement["num_comments"] * self.COMMENT_ENGAGEMENT_WEIGHT
             )
-            if resp.status_code == HTTPStatus.OK:
-                self._oauth_token = resp.json().get("access_token")
-                return self._oauth_token
-            logger.warning(f"Reddit OAuth token request failed (HTTP {resp.status_code}). Falling back to public feeds.")
-        except Exception as e:
-            logger.warning(f"Reddit OAuth token request error: {e}")
-        return None
-
-    def _parse_json_children(self, sub: str, children: list) -> List[RawSignal]:
-        signals: List[RawSignal] = []
-        for item in children:
-            post = item.get("data", {})
-            if post.get("stickied", False):
-                continue
-
-            post_id = post.get("id", "")
-            title = post.get("title", "").strip()
-            selftext = post.get("selftext", "").strip()
-            permalink = self.PERMALINK_URL_TEMPLATE.format(
-                permalink=post.get("permalink", "")
-            )
-            score = int(post.get("score", 0) or 0)
-            num_comments = int(post.get("num_comments", 0) or 0)
-            upvote_ratio = float(post.get("upvote_ratio", 0.0) or 0.0)
-
-            body = selftext[: self.MAX_BODY_CHARS] if selftext else "(No body text - link post)"
-            tags = _extract_intent_tags(f"{title} {body}")
-
-            signals.append(
-                RawSignal(
-                    id=f"reddit_{sub}_{post_id}",
-                    title=title,
-                    body=body,
-                    source=f"r/{sub}",
-                    url=permalink,
-                    track=self.track,
-                    source_role=SOURCE_ROLE_PAIN_DISCOVERY,
-                    intent_tags=tags,
-                    engagement_velocity={
-                        "upvotes": score,
-                        "num_comments": num_comments,
-                        "upvote_ratio": upvote_ratio,
-                        "engagement_score": score + (num_comments * self.COMMENT_ENGAGEMENT_WEIGHT),
-                    },
-                    metadata={
-                        "upvotes": score,
-                        "num_comments": num_comments,
-                        "subreddit": sub,
-                    },
-                )
-            )
-        return signals
-
-    def _fetch_rss_fallback(self, sub: str) -> List[RawSignal]:
-        signals: List[RawSignal] = []
-        rss_url = self.PUBLIC_HOT_RSS_URL_TEMPLATE.format(
-            subreddit=sub, limit=self.limit
+        signal = RawSignal(
+            id=f"reddit_{sub}_{post_id}",
+            title=title,
+            body=body,
+            source=f"r/{sub}",
+            url=url,
+            track=self.track,
+            source_role=SOURCE_ROLE_PAIN_DISCOVERY,
+            intent_tags=_extract_intent_tags(f"{title} {body}"),
+            engagement_velocity=engagement,
+            metadata={"subreddit": sub, "feed": feed, **(metrics or {})},
         )
-        try:
-            resp = requests.get(rss_url, headers=self.DEFAULT_HEADERS, timeout=self.REQUEST_TIMEOUT_SECONDS)
-            if resp.status_code != HTTPStatus.OK:
-                return []
-            root = ET.fromstring(resp.content)
-            ns = {"atom": self.ATOM_NAMESPACE}
-            for entry in root.findall("atom:entry", ns)[: self.limit]:
-                title_el = entry.find("atom:title", ns)
-                link_el = entry.find("atom:link", ns)
-                id_el = entry.find("atom:id", ns)
-                content_el = entry.find("atom:content", ns)
+        if published_at:
+            signal.published_at = published_at
+        return signal
 
-                title = title_el.text.strip() if title_el is not None and title_el.text else ""
-                link = link_el.attrib.get("href", "") if link_el is not None else ""
-                raw_id = id_el.text.strip() if id_el is not None and id_el.text else link
-                post_id = re.sub(r"[^a-zA-Z0-9_-]", "", raw_id.split("/")[-1]) or "rss"
-                raw_content = content_el.text if content_el is not None and content_el.text else ""
-                body = re.sub(r"<[^>]+>", " ", raw_content).strip()[: self.MAX_BODY_CHARS] or "(RSS entry)"
-
-                signals.append(
-                    RawSignal(
-                        id=f"reddit_{sub}_{post_id}",
-                        title=title,
-                        body=body,
-                        source=f"r/{sub} (RSS)",
-                        url=link,
-                        track=self.track,
-                        source_role=SOURCE_ROLE_PAIN_DISCOVERY,
-                        intent_tags=_extract_intent_tags(f"{title} {body}"),
-                        engagement_velocity={"api_backed": False},
-                        metadata={"subreddit": sub, "fallback": "rss"},
-                    )
-                )
-        except Exception as e:
-            logger.warning(f"Reddit RSS fallback failed for r/{sub}: {e}")
+    def _parse_rss(self, sub: str, content: bytes) -> List[RawSignal]:
+        root = ET.fromstring(content)
+        ns = {"atom": self.ATOM_NAMESPACE}
+        if root.tag != f"{{{self.ATOM_NAMESPACE}}}feed":
+            raise ValueError("Expected an Atom feed")
+        signals: List[RawSignal] = []
+        for entry in root.findall("atom:entry", ns)[:self.limit]:
+            title = entry.findtext("atom:title", default="", namespaces=ns).strip()
+            raw_id = entry.findtext("atom:id", default="", namespaces=ns).strip()
+            links = entry.findall("atom:link", ns)
+            url = next(
+                (link.get("href", "") for link in links if link.get("rel", "alternate") == "alternate"),
+                "",
+            )
+            match = self.POST_ID_PATTERN.search(raw_id) or self.POST_ID_PATTERN.search(url)
+            if not match:
+                continue
+            content_text = entry.findtext("atom:content", default="", namespaces=ns)
+            published = entry.findtext("atom:published", default="", namespaces=ns).strip()
+            signal = self._signal(
+                sub, match.group(1), title, _feed_text(content_text), url, "rss",
+                published_at=published or None,
+            )
+            if signal:
+                signals.append(signal)
         return signals
 
     def fetch_signals(self) -> List[RawSignal]:
         signals: List[RawSignal] = []
-
         for sub in self.subreddits:
-            # 1. Primary: Public JSON
-            public_url = self.PUBLIC_HOT_JSON_URL_TEMPLATE.format(
-                subreddit=sub, limit=self.limit
-            )
+            url = self.PUBLIC_HOT_RSS_URL_TEMPLATE.format(subreddit=sub, limit=self.limit)
+            logger.info("Reddit r/%s trying public RSS feed", sub)
             try:
-                resp = requests.get(public_url, headers=self.DEFAULT_HEADERS, timeout=self.REQUEST_TIMEOUT_SECONDS)
-                if resp.status_code == HTTPStatus.OK:
-                    children = resp.json().get("data", {}).get("children", [])
-                    signals.extend(self._parse_json_children(sub, children))
-                elif resp.status_code in self.FALLBACK_HTTP_STATUSES:
-                    # 2. Fallback: RSS
-                    logger.warning(
-                        f"Reddit r/{sub} blocked unauthenticated JSON (HTTP {resp.status_code}). Trying RSS fallback..."
-                    )
-                    signals.extend(self._fetch_rss_fallback(sub))
-                else:
-                    logger.warning(f"Reddit r/{sub} returned unexpected status HTTP {resp.status_code}.")
-            except Exception as e:
-                logger.warning(f"Failed to fetch Reddit r/{sub}: {e}")
-
+                response = self._request(url)
+                if response.status_code != HTTPStatus.OK:
+                    logger.warning("Reddit r/%s RSS returned HTTP %s", sub, response.status_code)
+                    if response.status_code == HTTPStatus.TOO_MANY_REQUESTS and response.headers.get("Retry-After"):
+                        logger.warning("Reddit requested a retry delay; stopping collection for this run")
+                        return signals
+                    continue
+                parsed = self._parse_rss(sub, response.content)
+                logger.info("Reddit r/%s RSS returned %s signals", sub, len(parsed))
+                signals.extend(parsed)
+            except (requests.RequestException, ValueError, ET.ParseError, TypeError, AttributeError) as exc:
+                logger.warning("Reddit r/%s RSS failed: %s", sub, exc)
         return signals
