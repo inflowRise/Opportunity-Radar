@@ -19,9 +19,10 @@ from src.models import RawSignal, Opportunity
 class GeminiScorer(BaseScorer):
     API_URL_TEMPLATE = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
     FALLBACK_MODELS = [
-        DEFAULT_GEMINI_MODEL,
         "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
         "gemini-3.1-flash-lite",
+        "gemini-3-flash-preview",
     ]
     BATCH_SIZE = 15
     REQUEST_TIMEOUT_SECONDS = 60

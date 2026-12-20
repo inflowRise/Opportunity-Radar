@@ -45,7 +45,7 @@ DEFAULT_GOOGLE_SHEET_SIGNAL_STATE_WORKSHEET = "SignalState"
 
 # Model and service defaults. Environment variables in config.settings can
 # override these without code changes.
-DEFAULT_GEMINI_MODEL = "gemini-3-flash-preview"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_OPENROUTER_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
 DEFAULT_SMTP_HOST = "smtp.gmail.com"
 DEFAULT_SMTP_PORT = 587
