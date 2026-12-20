@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from src.models import RawSignal, Opportunity, RadarReport
+from src.evidence import annotate_signals
 from src.cache import build_signal_state_cache
 from src.scrapers import (
     RedditScraper,
@@ -150,6 +151,8 @@ class OpportunityRadar:
             signals.extend(hn.run())
             signals.extend(ph.run())
             signals.extend(gh.run())
+
+        signals = annotate_signals(signals)
 
         if not self.mock_mode:
             # Dry-runs read stored state (for realistic momentum) but
