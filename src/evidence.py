@@ -4,12 +4,14 @@ This module deliberately enriches signals without changing collection or
 scoring.  Later clustering and validation stages can consume the same fields.
 """
 
+import re
 from typing import Iterable, List
 
 from src.models import RawSignal
 
 EVIDENCE_TYPE_METADATA_KEY = "evidence_type"
 SOURCE_NAME_METADATA_KEY = "source_name"
+NORMALIZED_TOPIC_METADATA_KEY = "normalized_topic"
 EVIDENCE_TYPE_PAIN = "pain"
 EVIDENCE_TYPE_DEMAND = "demand"
 EVIDENCE_TYPE_SATURATION = "saturation"
@@ -20,6 +22,19 @@ _EVIDENCE_TYPE_BY_ROLE = {
     "demand_signal": EVIDENCE_TYPE_DEMAND,
     "saturation_check": EVIDENCE_TYPE_SATURATION,
 }
+
+_TOPIC_STOP_WORDS = frozenset({
+    "a", "an", "and", "for", "from", "how", "in", "of", "on", "the",
+    "to", "with",
+})
+TOPIC_TOKEN_LIMIT = 8
+
+
+def normalize_topic(value: str) -> str:
+    """Return a stable, conservative key for grouping similar signal titles."""
+    words = re.findall(r"[a-z0-9]+", value.lower())
+    meaningful_words = [word for word in words if word not in _TOPIC_STOP_WORDS]
+    return " ".join(meaningful_words[:TOPIC_TOKEN_LIMIT])
 
 
 def annotate_signals(signals: Iterable[RawSignal]) -> List[RawSignal]:
@@ -36,5 +51,9 @@ def annotate_signals(signals: Iterable[RawSignal]) -> List[RawSignal]:
             _EVIDENCE_TYPE_BY_ROLE.get(signal.source_role, EVIDENCE_TYPE_DISCOVERY),
         )
         signal.metadata.setdefault(SOURCE_NAME_METADATA_KEY, signal.source)
+        signal.metadata.setdefault(
+            NORMALIZED_TOPIC_METADATA_KEY,
+            normalize_topic(signal.title),
+        )
         annotated.append(signal)
     return annotated
