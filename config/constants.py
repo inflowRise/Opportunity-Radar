@@ -50,7 +50,6 @@ DEFAULT_OPENROUTER_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
 DEFAULT_SMTP_HOST = "smtp.gmail.com"
 DEFAULT_SMTP_PORT = 587
 DEFAULT_META_API_VERSION = "v27.0"
-DEFAULT_REDDIT_USER_AGENT = "OpportunityRadar/1.0"
 DEFAULT_COUNTRY_CODE = "US"
 
 # Pipeline defaults.

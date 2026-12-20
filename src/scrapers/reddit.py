@@ -1,7 +1,6 @@
 import re
 import time
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
 from html.parser import HTMLParser
 from http import HTTPStatus
 from typing import Any, Dict, List, Optional
@@ -48,11 +47,13 @@ def _feed_text(content: str) -> str:
 
 
 class RedditScraper(BaseScraper):
-    """Read public Atom feeds first, with public JSON as a fallback. No OAuth."""
+    """Read Reddit's public Atom feed.
+
+    Reddit JSON and OAuth/Data API paths are intentionally retired because
+    unauthenticated JSON is blocked and OAuth is not enabled for this project.
+    """
 
     PUBLIC_HOT_RSS_URL_TEMPLATE = "https://www.reddit.com/r/{subreddit}/hot/.rss?limit={limit}"
-    PUBLIC_HOT_JSON_URL_TEMPLATE = "https://www.reddit.com/r/{subreddit}/hot.json?limit={limit}"
-    PERMALINK_URL_TEMPLATE = "https://www.reddit.com{permalink}"
     ATOM_NAMESPACE = "http://www.w3.org/2005/Atom"
     POST_ID_PATTERN = re.compile(r"(?:^t3_|/comments/)([a-zA-Z0-9]+)")
     DEFAULT_LIMIT_PER_SUBREDDIT = 8
@@ -144,60 +145,22 @@ class RedditScraper(BaseScraper):
                 signals.append(signal)
         return signals
 
-    def _parse_json(self, sub: str, payload: dict) -> List[RawSignal]:
-        signals: List[RawSignal] = []
-        children = payload.get("data", {}).get("children", [])
-        for item in children[:self.limit]:
-            post = item.get("data", {})
-            if post.get("stickied"):
-                continue
-            permalink = post.get("permalink") or ""
-            url = self.PERMALINK_URL_TEMPLATE.format(permalink=permalink) if permalink.startswith("/") else ""
-            metrics = {
-                key: post[key] for key in ("score", "num_comments", "upvote_ratio")
-                if isinstance(post.get(key), (int, float)) and not isinstance(post[key], bool)
-            }
-            created = post.get("created_utc")
-            published = None
-            if isinstance(created, (int, float)):
-                try:
-                    published = datetime.fromtimestamp(created, timezone.utc).isoformat()
-                except (ValueError, OverflowError, OSError):
-                    pass
-            signal = self._signal(
-                sub, post.get("id") or "", (post.get("title") or "").strip(),
-                (post.get("selftext") or "").strip(), url, "json", metrics, published,
-            )
-            if signal:
-                signals.append(signal)
-        return signals
-
     def fetch_signals(self) -> List[RawSignal]:
         signals: List[RawSignal] = []
         for sub in self.subreddits:
-            for feed, template in (
-                ("rss", self.PUBLIC_HOT_RSS_URL_TEMPLATE),
-                ("json", self.PUBLIC_HOT_JSON_URL_TEMPLATE),
-            ):
-                url = template.format(subreddit=sub, limit=self.limit)
-                logger.info("Reddit r/%s trying public %s feed", sub, feed)
-                try:
-                    response = self._request(url)
-                    if response.status_code != HTTPStatus.OK:
-                        logger.warning("Reddit r/%s %s returned HTTP %s", sub, feed, response.status_code)
-                        if response.status_code == HTTPStatus.TOO_MANY_REQUESTS and response.headers.get("Retry-After"):
-                            logger.warning("Reddit requested a retry delay; stopping collection for this run")
-                            return signals
-                        continue
-                    parsed = (
-                        self._parse_rss(sub, response.content) if feed == "rss"
-                        else self._parse_json(sub, response.json())
-                    )
-                    if parsed:
-                        logger.info("Reddit r/%s %s returned %s signals", sub, feed, len(parsed))
-                        signals.extend(parsed)
-                        break
-                    logger.info("Reddit r/%s %s returned no usable signals", sub, feed)
-                except (requests.RequestException, ValueError, ET.ParseError, TypeError, AttributeError) as exc:
-                    logger.warning("Reddit r/%s %s failed: %s", sub, feed, exc)
+            url = self.PUBLIC_HOT_RSS_URL_TEMPLATE.format(subreddit=sub, limit=self.limit)
+            logger.info("Reddit r/%s trying public RSS feed", sub)
+            try:
+                response = self._request(url)
+                if response.status_code != HTTPStatus.OK:
+                    logger.warning("Reddit r/%s RSS returned HTTP %s", sub, response.status_code)
+                    if response.status_code == HTTPStatus.TOO_MANY_REQUESTS and response.headers.get("Retry-After"):
+                        logger.warning("Reddit requested a retry delay; stopping collection for this run")
+                        return signals
+                    continue
+                parsed = self._parse_rss(sub, response.content)
+                logger.info("Reddit r/%s RSS returned %s signals", sub, len(parsed))
+                signals.extend(parsed)
+            except (requests.RequestException, ValueError, ET.ParseError, TypeError, AttributeError) as exc:
+                logger.warning("Reddit r/%s RSS failed: %s", sub, exc)
         return signals

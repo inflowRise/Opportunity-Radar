@@ -25,7 +25,6 @@ from config.constants import (
     DEFAULT_OPENROUTER_MODEL,
     DEFAULT_PRODUCT_HUNT_SIGNAL_LIMIT,
     DEFAULT_REDDIT_POSTS_PER_SUBREDDIT,
-    DEFAULT_REDDIT_USER_AGENT,
     DEFAULT_SERPAPI_DAILY_LIMIT,
     DEFAULT_SIGNAL_CACHE_BACKEND,
     DEFAULT_SIGNAL_CACHE_MAX_ENTRIES,
@@ -321,17 +320,6 @@ class Settings:
     meta_api_version: str = field(
         default_factory=lambda: _env_str(
             "META_API_VERSION", DEFAULT_META_API_VERSION
-        )
-    )
-    reddit_client_id: Optional[str] = field(
-        default_factory=lambda: _env_str("REDDIT_CLIENT_ID")
-    )
-    reddit_client_secret: Optional[str] = field(
-        default_factory=lambda: _env_str("REDDIT_CLIENT_SECRET")
-    )
-    reddit_user_agent: str = field(
-        default_factory=lambda: _env_str(
-            "REDDIT_USER_AGENT", DEFAULT_REDDIT_USER_AGENT
         )
     )
     serpapi_api_key: Optional[str] = field(
