@@ -36,6 +36,23 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(cluster.independent_source_count, 1)
         self.assertFalse(cluster.corroborated)
 
+    def test_source_name_metadata_controls_source_independence(self):
+        signals = [
+            RawSignal(
+                "1", "Portable air purifier", "", "Reddit mirror", "u/1", "Facebook Ads",
+                metadata={"source_name": "Reddit"},
+            ),
+            RawSignal(
+                "2", "Portable air purifier", "", "Reddit API", "u/2", "Facebook Ads",
+                metadata={"source_name": "Reddit"},
+            ),
+        ]
+
+        cluster = build_evidence_clusters(signals)["portable air purifier"]
+
+        self.assertEqual(cluster.independent_source_count, 1)
+        self.assertFalse(cluster.corroborated)
+
     def test_normalize_topic_removes_punctuation_and_stop_words(self):
         self.assertEqual(
             normalize_topic("How to Find Better Sleep-Tracking Tools!"),
