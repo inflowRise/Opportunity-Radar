@@ -146,3 +146,15 @@ class EvidenceAnnotationTests(unittest.TestCase):
             report.to_dict()["evidence_summary"], report.evidence_summary
         )
         self.assertEqual(report.corroborated_topics, [])
+
+    def test_radar_evidence_summary_names_corroborated_topics(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = annotate_signals([
+            RawSignal("1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Google Trends", "u/2", "Facebook Ads"),
+        ])
+
+        summary, topics = radar.log_evidence_summary(signals)
+
+        self.assertEqual(summary["corroborated_cluster_count"], 1)
+        self.assertEqual(topics, ["portable air purifier"])
