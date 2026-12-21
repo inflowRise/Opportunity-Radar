@@ -1,3 +1,9 @@
+"""Prompt construction and output limits for external AI scoring providers.
+
+Keeping prompt policy here makes Gemini and OpenRouter use the same scoring
+criteria and JSON contract instead of drifting into provider-specific logic.
+"""
+
 import json
 from typing import List
 from config.constants import (

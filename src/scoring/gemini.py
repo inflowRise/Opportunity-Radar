@@ -1,3 +1,10 @@
+"""Gemini-backed opportunity synthesis with model and response fallbacks.
+
+The scorer batches signals, asks for structured JSON, and converts provider
+or parsing failures into safe fallback opportunities so one bad response does
+not discard the entire radar run.
+"""
+
 import json
 import re
 import requests

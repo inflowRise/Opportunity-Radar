@@ -1,3 +1,10 @@
+"""Collect demand signals from Google Trends with a paid-to-free fallback.
+
+SerpAPI is used when configured for richer data, while public RSS keeps the
+source available at zero cost.  Rate limits and provider failures are handled
+by falling back rather than making Google Trends a hard dependency.
+"""
+
 import json
 import xml.etree.ElementTree as ET
 from datetime import datetime

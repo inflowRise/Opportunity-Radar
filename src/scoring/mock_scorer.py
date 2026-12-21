@@ -1,3 +1,9 @@
+"""Deterministic, offline scorer for tests, dry-runs, and keyless copies.
+
+This is deliberately predictable rather than statistically intelligent: its
+purpose is to validate pipeline wiring and output schema without API calls.
+"""
+
 from dataclasses import dataclass
 from datetime import datetime
 from typing import List, Tuple

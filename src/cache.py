@@ -1,3 +1,10 @@
+"""Maintain bounded signal identity and momentum state across runs.
+
+The cache deliberately stores only small, structured metadata.  It supports
+both a disposable local file and the machine-owned Google Sheets worksheet
+used by production, while protecting existing state from failed reads.
+"""
+
 import json
 import logging
 from datetime import date, datetime, timedelta, timezone

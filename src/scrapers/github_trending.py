@@ -1,3 +1,9 @@
+"""Collect fast-moving open-source project signals from GitHub.
+
+The public trending page is the primary source; repository search provides a
+fallback when the page is unavailable so the AI/Tech track remains useful.
+"""
+
 import requests
 from http import HTTPStatus
 from bs4 import BeautifulSoup

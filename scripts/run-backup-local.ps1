@@ -97,6 +97,8 @@ try {
 
     $BackupArgs = @($BackupScript)
     if ($DryRun) { $BackupArgs += "--dry-run" }
+    # Force is intentionally passed through only as an explicit operator
+    # choice; normal scheduled runs should remain duplicate-safe.
     if ($Force) { $BackupArgs += "--force" }
     Write-Log "Running: $PythonExe $($PythonArgs -join ' ') $($BackupArgs -join ' ') (timeout $BackupTimeoutMinutes min)"
 

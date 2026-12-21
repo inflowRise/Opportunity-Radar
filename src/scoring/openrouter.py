@@ -1,3 +1,9 @@
+"""OpenRouter scoring adapter used as the secondary AI provider.
+
+It follows the same structured-output contract as Gemini while keeping its
+provider-specific endpoint, headers, parsing, and fallback values isolated.
+"""
+
 import json
 import re
 import requests

@@ -1,8 +1,13 @@
 import unittest
 
 from src.evidence import (
+    GATE_DISCOVERY,
+    GATE_NEEDS_VALIDATION,
+    GATE_VALIDATION_CANDIDATE,
     annotate_signals,
     build_evidence_clusters,
+    classify_validation_gates,
+    normalize_signal_url,
     normalize_topic,
 )
 from src.models import RawSignal
@@ -140,6 +145,90 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(cluster.maximum_seen_count, 2)
         self.assertEqual(cluster.momentum_labels, {"new", "rising"})
 
+    def test_cluster_exposes_exact_duplicate_url_diagnostics(self):
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item", "Facebook Ads"),
+            RawSignal("3", "Portable air purifier", "", "Trends", "https://example.test/trend", "Facebook Ads"),
+            RawSignal("4", "Portable air purifier", "", "Missing URL", "", "Facebook Ads"),
+        ]
+
+        cluster = build_evidence_clusters(signals)["portable air purifier"]
+
+        self.assertEqual(cluster.unique_url_count, 2)
+        self.assertEqual(cluster.duplicate_url_count, 1)
+
+    def test_independent_corroboration_requires_distinct_normalized_urls(self):
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item?utm_source=feed", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item?utm_campaign=spring", "Facebook Ads"),
+        ]
+
+        cluster = build_evidence_clusters(annotate_signals(signals))["portable air purifier"]
+
+        self.assertTrue(cluster.corroborated)
+        self.assertFalse(cluster.independently_corroborated)
+
+    def test_normalize_signal_url_removes_tracking_noise(self):
+        self.assertEqual(
+            normalize_signal_url(
+                "https://example.test/item?utm_source=feed&id=7&fbclid=abc#comments"
+            ),
+            "https://example.test/item?id=7",
+        )
+
+    def test_cluster_exposes_normalized_duplicate_url_diagnostics(self):
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item?utm_source=feed", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item?utm_campaign=spring", "Facebook Ads"),
+        ]
+
+        cluster = build_evidence_clusters(signals)["portable air purifier"]
+
+        self.assertEqual(cluster.duplicate_url_count, 0)
+        self.assertEqual(cluster.normalized_duplicate_url_count, 1)
+
+    def test_cluster_exposes_read_only_freshness_diagnostics(self):
+        signals = [
+            RawSignal(
+                "1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads",
+                engagement_velocity={
+                    "first_seen": "2026-01-03",
+                    "last_seen": "2026-01-10",
+                    "seen_count": 2,
+                },
+            ),
+            RawSignal(
+                "2", "Portable air purifier", "", "Trends", "u/2", "Facebook Ads",
+                engagement_velocity={
+                    "first_seen": "2026-01-05",
+                    "last_seen": "2026-01-12",
+                    "seen_count": 4,
+                },
+            ),
+        ]
+
+        cluster = build_evidence_clusters(signals)["portable air purifier"]
+
+        self.assertEqual(cluster.observation_count, 4)
+        self.assertEqual(cluster.first_seen, "2026-01-03")
+        self.assertEqual(cluster.last_seen, "2026-01-12")
+        self.assertEqual(cluster.observation_span_days, 9)
+        self.assertTrue(cluster.persistent)
+
+    def test_cluster_ignores_malformed_freshness_dates(self):
+        signal = RawSignal(
+            "1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads",
+            engagement_velocity={"first_seen": "not-a-date", "last_seen": None},
+        )
+
+        cluster = build_evidence_clusters([signal])["portable air purifier"]
+
+        self.assertEqual(cluster.first_seen, "")
+        self.assertEqual(cluster.last_seen, "")
+        self.assertEqual(cluster.observation_span_days, 0)
+        self.assertFalse(cluster.persistent)
+
     def test_cluster_identifies_validation_evidence_without_gating(self):
         signal = RawSignal(
             "1", "Portable air purifier", "", "Google Trends", "u/1", "Facebook Ads",
@@ -247,6 +336,57 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(complete_topics, [])
         self.assertEqual(source_counts, {"portable air purifier": 2})
 
+    def test_radar_evidence_summary_counts_duplicate_urls(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item", "Facebook Ads"),
+        ]
+
+        summary, _, _, _ = radar.log_evidence_summary(signals)
+
+        self.assertEqual(summary["duplicate_url_count"], 1)
+
+    def test_radar_evidence_summary_counts_normalized_duplicate_urls(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item?utm_source=feed", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item?utm_campaign=spring", "Facebook Ads"),
+        ]
+
+        summary, _, _, _ = radar.log_evidence_summary(signals)
+
+        self.assertEqual(summary["normalized_duplicate_url_count"], 1)
+
+    def test_radar_summary_separates_source_and_url_corroboration(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item", "Facebook Ads"),
+        ]
+
+        summary, _, _, _ = radar.log_evidence_summary(signals)
+
+        self.assertEqual(summary["corroborated_cluster_count"], 1)
+        self.assertEqual(summary["independently_corroborated_cluster_count"], 0)
+
+    def test_radar_summary_counts_clusters_seen_across_days(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = [
+            RawSignal(
+                "1", "Persistent topic", "", "Reddit", "https://example.test/1", "Facebook Ads",
+                engagement_velocity={"first_seen": "2026-01-01", "last_seen": "2026-01-03"},
+            ),
+            RawSignal(
+                "2", "One day topic", "", "Trends", "https://example.test/2", "Facebook Ads",
+                engagement_velocity={"first_seen": "2026-01-03", "last_seen": "2026-01-03"},
+            ),
+        ]
+
+        summary, _, _, _ = radar.log_evidence_summary(signals)
+
+        self.assertEqual(summary["persistent_cluster_count"], 1)
+
     def test_empty_evidence_summary_is_stable(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
 
@@ -272,3 +412,38 @@ class EvidenceAnnotationTests(unittest.TestCase):
 
         self.assertEqual(summary["partial_validation_status_count"], 2)
         self.assertEqual(summary["discovery_only_status_count"], 1)
+
+    def test_validation_gate_classifies_discovery_partial_and_complete(self):
+        signals = annotate_signals([
+            RawSignal("1", "Discovery topic", "", "Reddit", "u/1", "Facebook Ads"),
+            RawSignal("2", "Demand topic", "", "Trends", "u/2", "Facebook Ads", source_role="demand_signal"),
+            RawSignal("3", "Complete topic", "", "Trends", "u/3", "Facebook Ads", source_role="demand_signal"),
+            RawSignal("4", "Complete topic", "", "Meta", "u/4", "Facebook Ads", source_role="saturation_check"),
+        ])
+
+        gates = classify_validation_gates(build_evidence_clusters(signals).values())
+
+        self.assertEqual(gates, {
+            "complete topic": GATE_VALIDATION_CANDIDATE,
+            "demand topic": GATE_NEEDS_VALIDATION,
+            "discovery topic": GATE_DISCOVERY,
+        })
+
+    def test_validation_gate_does_not_require_corroboration(self):
+        signal = RawSignal(
+            "1", "Complete topic", "", "One source", "u/1", "Facebook Ads",
+            metadata={"source_name": "shared source"},
+            source_role="demand_signal",
+        )
+        signal_two = RawSignal(
+            "2", "Complete topic", "", "Same source", "u/2", "Facebook Ads",
+            metadata={"source_name": "shared source"},
+            source_role="saturation_check",
+        )
+
+        cluster = build_evidence_clusters(annotate_signals([signal, signal_two]))[
+            "complete topic"
+        ]
+
+        self.assertFalse(cluster.corroborated)
+        self.assertEqual(classify_validation_gates([cluster])["complete topic"], GATE_VALIDATION_CANDIDATE)

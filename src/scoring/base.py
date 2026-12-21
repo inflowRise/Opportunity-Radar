@@ -1,3 +1,5 @@
+"""Common scorer interface used by live providers and the offline scorer."""
+
 from abc import ABC, abstractmethod
 from typing import List
 import logging

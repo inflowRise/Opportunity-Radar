@@ -1,3 +1,11 @@
+"""Collect buyer-pain and community-discussion signals from Reddit Atom RSS.
+
+RSS is intentional here: unauthenticated Reddit JSON/Data API access is not
+an approved or reliable dependency for this project.  RSS also lacks
+engagement counts, so this collector preserves missing metrics rather than
+inventing them.
+"""
+
 import re
 import time
 import xml.etree.ElementTree as ET

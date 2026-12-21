@@ -6,7 +6,9 @@ scoring.  Later clustering and validation stages can consume the same fields.
 
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Dict, Iterable, List, Set
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from src.models import RawSignal
 
@@ -22,6 +24,9 @@ VALIDATION_EVIDENCE_TYPES = frozenset({EVIDENCE_TYPE_DEMAND, EVIDENCE_TYPE_SATUR
 VALIDATION_STATUS_DISCOVERY_ONLY = "discovery_only"
 VALIDATION_STATUS_PARTIAL = "partial"
 VALIDATION_STATUS_COMPLETE = "complete"
+GATE_DISCOVERY = "discovery"
+GATE_NEEDS_VALIDATION = "needs_validation"
+GATE_VALIDATION_CANDIDATE = "validation_candidate"
 
 _EVIDENCE_TYPE_BY_ROLE = {
     "pain_discovery": EVIDENCE_TYPE_PAIN,
@@ -34,6 +39,22 @@ _TOPIC_STOP_WORDS = frozenset({
     "to", "with",
 })
 TOPIC_TOKEN_LIMIT = 8
+_TRACKING_QUERY_PREFIX = "utm_"
+_TRACKING_QUERY_KEYS = frozenset({"fbclid", "gclid"})
+
+
+def normalize_signal_url(value: str) -> str:
+    """Normalize common tracking noise for read-only duplicate diagnostics."""
+    if not value:
+        return ""
+    parts = urlsplit(value)
+    query = [
+        (key, item)
+        for key, item in parse_qsl(parts.query, keep_blank_values=True)
+        if not key.lower().startswith(_TRACKING_QUERY_PREFIX)
+        and key.lower() not in _TRACKING_QUERY_KEYS
+    ]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), ""))
 
 
 @dataclass
@@ -54,6 +75,37 @@ class EvidenceCluster:
         return self.independent_source_count >= 2
 
     @property
+    def independently_corroborated(self) -> bool:
+        """Whether distinct sources also provide distinct normalized URLs."""
+        return self.corroborated and self.normalized_unique_url_count >= 2
+
+    @property
+    def unique_url_count(self) -> int:
+        """Return the number of distinct non-empty signal URLs."""
+        return len({signal.url for signal in self.signals if signal.url})
+
+    @property
+    def duplicate_url_count(self) -> int:
+        """Return repeated non-empty URLs, a diagnostic for copied evidence."""
+        url_count = sum(1 for signal in self.signals if signal.url)
+        return max(0, url_count - self.unique_url_count)
+
+    @property
+    def normalized_unique_url_count(self) -> int:
+        """Return distinct URLs after removing common tracking noise."""
+        return len({
+            normalize_signal_url(signal.url)
+            for signal in self.signals
+            if signal.url
+        })
+
+    @property
+    def normalized_duplicate_url_count(self) -> int:
+        """Return duplicates revealed by normalized URL comparison."""
+        url_count = sum(1 for signal in self.signals if signal.url)
+        return max(0, url_count - self.normalized_unique_url_count)
+
+    @property
     def maximum_seen_count(self) -> int:
         """Return the strongest historical signal count in this cluster."""
         return max(
@@ -61,6 +113,50 @@ class EvidenceCluster:
              for signal in self.signals),
             default=0,
         )
+
+    @property
+    def observation_count(self) -> int:
+        """Return the strongest cache observation count in this cluster."""
+        return max(
+            (int(signal.engagement_velocity.get("seen_count", 0))
+             for signal in self.signals),
+            default=0,
+        )
+
+    @property
+    def first_seen(self) -> str:
+        """Return the earliest valid cached observation date, if available."""
+        dates = [
+            _parse_observation_date(signal.engagement_velocity.get("first_seen"))
+            for signal in self.signals
+        ]
+        valid_dates = [observed for observed in dates if observed is not None]
+        return min(valid_dates).isoformat() if valid_dates else ""
+
+    @property
+    def last_seen(self) -> str:
+        """Return the latest valid cached observation date, if available."""
+        dates = [
+            _parse_observation_date(signal.engagement_velocity.get("last_seen"))
+            for signal in self.signals
+        ]
+        valid_dates = [observed for observed in dates if observed is not None]
+        return max(valid_dates).isoformat() if valid_dates else ""
+
+    @property
+    def observation_span_days(self) -> int:
+        """Return days between first and last cached observations."""
+        if not self.first_seen or not self.last_seen:
+            return 0
+        return (
+            _parse_observation_date(self.last_seen)
+            - _parse_observation_date(self.first_seen)
+        ).days
+
+    @property
+    def persistent(self) -> bool:
+        """Whether this cluster was observed across more than one calendar day."""
+        return self.observation_span_days > 0
 
     @property
     def momentum_labels(self) -> Set[str]:
@@ -103,6 +199,40 @@ class EvidenceCluster:
     def discovery_only(self) -> bool:
         """Whether this cluster lacks demand or saturation validation evidence."""
         return not self.has_validation_evidence
+
+
+def _parse_observation_date(value: object) -> date | None:
+    """Parse cache dates without allowing malformed state to break diagnostics."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+
+
+def classify_validation_gate(cluster: EvidenceCluster) -> str:
+    """Classify a cluster for read-only discovery/validation diagnostics.
+
+    This is intentionally not a scoring or filtering rule.  A complete
+    demand-plus-saturation cluster is merely a validation candidate; callers
+    still decide how, or whether, to use that information.
+    """
+    if cluster.validation_status == VALIDATION_STATUS_COMPLETE:
+        return GATE_VALIDATION_CANDIDATE
+    if cluster.validation_status == VALIDATION_STATUS_PARTIAL:
+        return GATE_NEEDS_VALIDATION
+    return GATE_DISCOVERY
+
+
+def classify_validation_gates(
+    clusters: Iterable[EvidenceCluster],
+) -> Dict[str, str]:
+    """Return deterministic topic-to-gate diagnostics without mutating clusters."""
+    return {
+        cluster.topic: classify_validation_gate(cluster)
+        for cluster in sorted(clusters, key=lambda item: item.topic)
+    }
 
 
 def normalize_topic(value: str) -> str:

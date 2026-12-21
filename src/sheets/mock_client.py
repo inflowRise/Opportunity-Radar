@@ -1,3 +1,10 @@
+"""Local Sheets substitute for dry-runs and offline integration tests.
+
+The mock logger mirrors the live row schema and writes inspectable previews,
+which makes pipeline verification possible without credentials or mutation
+of a real spreadsheet.
+"""
+
 import csv
 import json
 from collections import defaultdict

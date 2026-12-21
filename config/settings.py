@@ -1,3 +1,10 @@
+"""Centralized environment-backed deployment configuration.
+
+Operational choices belong here so code and local-run scripts can share one
+source of truth.  Defaults remain generic and secrets are loaded only from
+the environment or the gitignored local ``.env`` file.
+"""
+
 import os
 from dataclasses import dataclass, field
 from pathlib import Path

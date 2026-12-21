@@ -1,3 +1,10 @@
+"""Collect AI and technology signals from Hacker News story feeds.
+
+The collector combines general top stories with Show HN launches because the
+two lists represent different discovery paths: broad attention and newly
+released products.
+"""
+
 import requests
 from http import HTTPStatus
 from typing import List

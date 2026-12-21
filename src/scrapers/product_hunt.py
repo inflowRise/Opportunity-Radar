@@ -1,3 +1,5 @@
+"""Collect new product-launch signals from Product Hunt's public feed."""
+
 import hashlib
 import xml.etree.ElementTree as ET
 import requests
