@@ -144,6 +144,45 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(cluster.maximum_seen_count, 2)
         self.assertEqual(cluster.momentum_labels, {"new", "rising"})
 
+    def test_cluster_exposes_read_only_freshness_diagnostics(self):
+        signals = [
+            RawSignal(
+                "1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads",
+                engagement_velocity={
+                    "first_seen": "2026-01-03",
+                    "last_seen": "2026-01-10",
+                    "seen_count": 2,
+                },
+            ),
+            RawSignal(
+                "2", "Portable air purifier", "", "Trends", "u/2", "Facebook Ads",
+                engagement_velocity={
+                    "first_seen": "2026-01-05",
+                    "last_seen": "2026-01-12",
+                    "seen_count": 4,
+                },
+            ),
+        ]
+
+        cluster = build_evidence_clusters(signals)["portable air purifier"]
+
+        self.assertEqual(cluster.observation_count, 4)
+        self.assertEqual(cluster.first_seen, "2026-01-03")
+        self.assertEqual(cluster.last_seen, "2026-01-12")
+        self.assertEqual(cluster.observation_span_days, 9)
+
+    def test_cluster_ignores_malformed_freshness_dates(self):
+        signal = RawSignal(
+            "1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads",
+            engagement_velocity={"first_seen": "not-a-date", "last_seen": None},
+        )
+
+        cluster = build_evidence_clusters([signal])["portable air purifier"]
+
+        self.assertEqual(cluster.first_seen, "")
+        self.assertEqual(cluster.last_seen, "")
+        self.assertEqual(cluster.observation_span_days, 0)
+
     def test_cluster_identifies_validation_evidence_without_gating(self):
         signal = RawSignal(
             "1", "Portable air purifier", "", "Google Trends", "u/1", "Facebook Ads",

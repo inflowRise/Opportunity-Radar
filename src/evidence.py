@@ -6,6 +6,7 @@ scoring.  Later clustering and validation stages can consume the same fields.
 
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Dict, Iterable, List, Set
 
 from src.models import RawSignal
@@ -66,6 +67,45 @@ class EvidenceCluster:
         )
 
     @property
+    def observation_count(self) -> int:
+        """Return the strongest cache observation count in this cluster."""
+        return max(
+            (int(signal.engagement_velocity.get("seen_count", 0))
+             for signal in self.signals),
+            default=0,
+        )
+
+    @property
+    def first_seen(self) -> str:
+        """Return the earliest valid cached observation date, if available."""
+        dates = [
+            _parse_observation_date(signal.engagement_velocity.get("first_seen"))
+            for signal in self.signals
+        ]
+        valid_dates = [observed for observed in dates if observed is not None]
+        return min(valid_dates).isoformat() if valid_dates else ""
+
+    @property
+    def last_seen(self) -> str:
+        """Return the latest valid cached observation date, if available."""
+        dates = [
+            _parse_observation_date(signal.engagement_velocity.get("last_seen"))
+            for signal in self.signals
+        ]
+        valid_dates = [observed for observed in dates if observed is not None]
+        return max(valid_dates).isoformat() if valid_dates else ""
+
+    @property
+    def observation_span_days(self) -> int:
+        """Return days between first and last cached observations."""
+        if not self.first_seen or not self.last_seen:
+            return 0
+        return (
+            _parse_observation_date(self.last_seen)
+            - _parse_observation_date(self.first_seen)
+        ).days
+
+    @property
     def momentum_labels(self) -> Set[str]:
         """Return observed cache momentum labels without inferring new ones."""
         return {
@@ -106,6 +146,16 @@ class EvidenceCluster:
     def discovery_only(self) -> bool:
         """Whether this cluster lacks demand or saturation validation evidence."""
         return not self.has_validation_evidence
+
+
+def _parse_observation_date(value: object) -> date | None:
+    """Parse cache dates without allowing malformed state to break diagnostics."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        return None
 
 
 def classify_validation_gate(cluster: EvidenceCluster) -> str:
