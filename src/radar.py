@@ -2,7 +2,7 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from src.models import RawSignal, Opportunity, RadarReport
 from src.evidence import (
@@ -178,7 +178,7 @@ class OpportunityRadar:
 
     def log_evidence_summary(
         self, signals: List[RawSignal]
-    ) -> Tuple[dict, List[str]]:
+    ) -> Tuple[Dict[str, int], List[str], List[str]]:
         """Return and log aggregate evidence diagnostics without affecting the run."""
         clusters = build_evidence_clusters(signals)
         corroborated_clusters = [
