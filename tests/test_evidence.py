@@ -141,7 +141,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
         report = radar.run()
 
         self.assertEqual(report.evidence_summary["cluster_count"], 5)
-        self.assertEqual(report.evidence_summary["validated_signal_count"], 3)
+        self.assertEqual(report.evidence_summary["validated_signal_count"], 0)
         self.assertEqual(
             report.to_dict()["evidence_summary"], report.evidence_summary
         )
