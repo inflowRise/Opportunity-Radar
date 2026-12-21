@@ -222,6 +222,9 @@ class OpportunityRadar:
         negative_evidence_clusters = [
             cluster for cluster in clusters.values() if cluster.has_negative_evidence
         ]
+        persistent_clusters = [
+            cluster for cluster in clusters.values() if cluster.observation_span_days > 0
+        ]
         summary = {
             "validated_signal_count": sum(
                 1
@@ -247,6 +250,7 @@ class OpportunityRadar:
             ],
             "discovery_only_cluster_count": len(discovery_only_clusters),
             "negative_evidence_cluster_count": len(negative_evidence_clusters),
+            "persistent_cluster_count": len(persistent_clusters),
             "duplicate_url_count": sum(
                 cluster.duplicate_url_count for cluster in clusters.values()
             ),

@@ -368,6 +368,23 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(summary["corroborated_cluster_count"], 1)
         self.assertEqual(summary["independently_corroborated_cluster_count"], 0)
 
+    def test_radar_summary_counts_clusters_seen_across_days(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = [
+            RawSignal(
+                "1", "Persistent topic", "", "Reddit", "https://example.test/1", "Facebook Ads",
+                engagement_velocity={"first_seen": "2026-01-01", "last_seen": "2026-01-03"},
+            ),
+            RawSignal(
+                "2", "One day topic", "", "Trends", "https://example.test/2", "Facebook Ads",
+                engagement_velocity={"first_seen": "2026-01-03", "last_seen": "2026-01-03"},
+            ),
+        ]
+
+        summary, _, _, _ = radar.log_evidence_summary(signals)
+
+        self.assertEqual(summary["persistent_cluster_count"], 1)
+
     def test_empty_evidence_summary_is_stable(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
 
