@@ -245,7 +245,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(summary["corroborated_cluster_count"], 1)
         self.assertEqual(topics, ["portable air purifier"])
         self.assertEqual(complete_topics, [])
-        self.assertEqual(source_counts, {})
+        self.assertEqual(source_counts, {"portable air purifier": 2})
 
     def test_empty_evidence_summary_is_stable(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
