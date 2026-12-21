@@ -20,6 +20,15 @@ this one on workflow, this file wins — stop and ask the owner.
   merging a pull request into `main` — and for the other
   owner-approval items below (deleting a branch, changing
   branch protection or secrets).
+- Before merging any pull request, verify its author is
+  `inflowRise` and its head repository is
+  `inflowRise/Opportunity-Radar`. If the pull request comes
+  from a fork or any other author, do not merge or close it:
+  stop, report the author and head repository to the owner,
+  and proceed only with the owner's explicit approval for
+  that specific pull request. When asked to merge `develop`
+  into `main`, merge only that internal pull request and
+  leave any other open pull requests untouched.
 - At session start: `git fetch origin`, switch to `develop`, and
   `git pull --ff-only`. If there are uncommitted changes you did
   not make, stop and report them — never stash, reset, or overwrite
