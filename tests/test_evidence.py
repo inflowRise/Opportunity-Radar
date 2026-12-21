@@ -59,6 +59,14 @@ class EvidenceAnnotationTests(unittest.TestCase):
             "find better sleep tracking tools",
         )
 
+    def test_normalize_topic_enforces_token_limit(self):
+        title = "One two three four five six seven eight nine ten"
+
+        self.assertEqual(
+            normalize_topic(title),
+            "one two three four five six seven eight",
+        )
+
     def test_role_is_mapped_to_evidence_type(self):
         signal = RawSignal(
             id="1",
