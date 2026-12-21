@@ -210,6 +210,10 @@ class EvidenceAnnotationTests(unittest.TestCase):
         )
         self.assertEqual(report.corroborated_topics, [])
         self.assertEqual(report.complete_validation_topics, [])
+        self.assertEqual(
+            report.to_dict()["complete_validation_topics"],
+            report.complete_validation_topics,
+        )
 
     def test_radar_evidence_summary_names_corroborated_topics(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
