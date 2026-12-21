@@ -195,6 +195,9 @@ class OpportunityRadar:
         corroborated_clusters = [
             cluster for cluster in clusters.values() if cluster.corroborated
         ]
+        independently_corroborated_clusters = [
+            cluster for cluster in clusters.values() if cluster.independently_corroborated
+        ]
         validation_clusters = [
             cluster for cluster in clusters.values() if cluster.has_validation_evidence
         ]
@@ -228,6 +231,9 @@ class OpportunityRadar:
             ),
             "cluster_count": len(clusters),
             "corroborated_cluster_count": len(corroborated_clusters),
+            "independently_corroborated_cluster_count": len(
+                independently_corroborated_clusters
+            ),
             "validation_cluster_count": len(validation_clusters),
             "complete_validation_cluster_count": len(complete_validation_clusters),
             "complete_validation_status_count": validation_status_counts[

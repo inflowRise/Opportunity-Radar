@@ -75,6 +75,11 @@ class EvidenceCluster:
         return self.independent_source_count >= 2
 
     @property
+    def independently_corroborated(self) -> bool:
+        """Whether distinct sources also provide distinct normalized URLs."""
+        return self.corroborated and self.normalized_unique_url_count >= 2
+
+    @property
     def unique_url_count(self) -> int:
         """Return the number of distinct non-empty signal URLs."""
         return len({signal.url for signal in self.signals if signal.url})

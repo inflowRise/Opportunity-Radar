@@ -158,6 +158,17 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(cluster.unique_url_count, 2)
         self.assertEqual(cluster.duplicate_url_count, 1)
 
+    def test_independent_corroboration_requires_distinct_normalized_urls(self):
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item?utm_source=feed", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item?utm_campaign=spring", "Facebook Ads"),
+        ]
+
+        cluster = build_evidence_clusters(annotate_signals(signals))["portable air purifier"]
+
+        self.assertTrue(cluster.corroborated)
+        self.assertFalse(cluster.independently_corroborated)
+
     def test_normalize_signal_url_removes_tracking_noise(self):
         self.assertEqual(
             normalize_signal_url(
@@ -344,6 +355,18 @@ class EvidenceAnnotationTests(unittest.TestCase):
         summary, _, _, _ = radar.log_evidence_summary(signals)
 
         self.assertEqual(summary["normalized_duplicate_url_count"], 1)
+
+    def test_radar_summary_separates_source_and_url_corroboration(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item", "Facebook Ads"),
+        ]
+
+        summary, _, _, _ = radar.log_evidence_summary(signals)
+
+        self.assertEqual(summary["corroborated_cluster_count"], 1)
+        self.assertEqual(summary["independently_corroborated_cluster_count"], 0)
 
     def test_empty_evidence_summary_is_stable(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
