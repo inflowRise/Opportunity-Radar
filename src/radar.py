@@ -5,7 +5,12 @@ from pathlib import Path
 from typing import List, Optional
 
 from src.models import RawSignal, Opportunity, RadarReport
-from src.evidence import annotate_signals, build_evidence_clusters
+from src.evidence import (
+    EVIDENCE_TYPE_DEMAND,
+    EVIDENCE_TYPE_SATURATION,
+    annotate_signals,
+    build_evidence_clusters,
+)
 from src.cache import build_signal_state_cache
 from src.scrapers import (
     RedditScraper,
@@ -188,6 +193,12 @@ class OpportunityRadar:
             cluster for cluster in clusters.values() if cluster.has_negative_evidence
         ]
         summary = {
+            "validated_signal_count": sum(
+                1
+                for signal in signals
+                if signal.metadata.get("evidence_type")
+                in {EVIDENCE_TYPE_DEMAND, EVIDENCE_TYPE_SATURATION}
+            ),
             "cluster_count": len(clusters),
             "corroborated_cluster_count": len(corroborated_clusters),
             "validation_cluster_count": len(validation_clusters),
@@ -211,7 +222,8 @@ class OpportunityRadar:
             for cluster in top_clusters
         ) or "none"
         logger.info(
-            "Evidence clusters: %d total, %d corroborated, %d with validation evidence, %d discovery-only, %d with negative evidence; top: %s",
+            "Evidence summary: %d validated signals; clusters: %d total, %d corroborated, %d with validation evidence, %d discovery-only, %d with negative evidence; top: %s",
+            summary["validated_signal_count"],
             summary["cluster_count"],
             summary["corroborated_cluster_count"],
             summary["validation_cluster_count"],
