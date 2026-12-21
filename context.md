@@ -79,7 +79,9 @@ git push -u origin HEAD
 
 ### Recovery
 
-Prefer a reviewed revert or recovery PR. Resetting `main` and force-pushing rewrites shared history; treat that as emergency-only, first checking whether newer commits or work must be preserved.
+Prefer a reviewed revert or recovery PR. 
+Resetting `main` and force-pushing rewrites shared history; 
+treat that as emergency-only, first checking whether newer commits or work must be preserved.
 
 ### Independent automated backup (local process, Dropbox storage)
 
