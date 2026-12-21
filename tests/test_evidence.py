@@ -153,6 +153,19 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertTrue(cluster.has_validation_evidence)
         self.assertEqual(cluster.validation_evidence_types, {"demand"})
         self.assertFalse(cluster.discovery_only)
+        self.assertFalse(cluster.has_complete_validation_evidence)
+
+    def test_cluster_with_demand_and_saturation_is_fully_validated(self):
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Google Trends", "u/1", "Facebook Ads", source_role="demand_signal"),
+            RawSignal("2", "Portable air purifier", "", "Meta", "u/2", "Facebook Ads", source_role="saturation_check"),
+        ]
+
+        cluster = build_evidence_clusters(annotate_signals(signals))[
+            "portable air purifier"
+        ]
+
+        self.assertTrue(cluster.has_complete_validation_evidence)
 
     def test_cluster_without_validation_evidence_is_discovery_only(self):
         signal = RawSignal("1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads")

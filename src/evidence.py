@@ -78,6 +78,11 @@ class EvidenceCluster:
         return bool(self.validation_evidence_types)
 
     @property
+    def has_complete_validation_evidence(self) -> bool:
+        """Whether both demand and saturation evidence are represented."""
+        return self.validation_evidence_types == VALIDATION_EVIDENCE_TYPES
+
+    @property
     def has_negative_evidence(self) -> bool:
         """Whether a future collector marked this cluster with negative evidence."""
         return EVIDENCE_TYPE_NEGATIVE in self.evidence_types
