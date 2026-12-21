@@ -1,3 +1,11 @@
+"""Coordinate one complete Opportunity Radar run.
+
+This module is the boundary between signal collection, evidence annotation,
+scoring, optional persistence, alerts, and sheet logging.  The dry-run and
+mock-mode branches are intentionally kept here so callers can exercise the
+same pipeline without changing scraper or scorer implementations.
+"""
+
 import json
 import logging
 from datetime import datetime
@@ -288,6 +296,8 @@ class OpportunityRadar:
             if signal.metadata.get(META_API_MEASURED_METADATA_KEY, True)
         ]
         if not measured_signals:
+            # Public/manual-only records are useful research links, but must
+            # not become scored opportunities without measured evidence.
             logger.info("No measured API signals available for scoring.")
             return []
 
@@ -310,6 +320,9 @@ class OpportunityRadar:
         has_live_sheet_config = self._has_live_sheet_config()
 
         if self.dry_run or not has_live_sheet_config:
+            # Missing live credentials must remain safe: development and
+            # misconfigured local runs preview rows instead of failing into a
+            # partial or accidental external write.
             if not self.dry_run and not has_sheet_id:
                 logger.warning("GOOGLE_SHEET_ID is not configured. Forcing mock sheet logging.")
             elif not has_live_sheet_config and not self.dry_run:

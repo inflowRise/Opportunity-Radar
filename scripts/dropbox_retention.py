@@ -160,6 +160,10 @@ def select_retention(entries, now=None, just_uploaded=None):
     `entries` is a list of Entry; `now` defaults to the newest entry's
     timestamp so the weekly/monthly windows anchor on the backups
     themselves. Returns (keep, delete), each newest-first.
+
+    Selection is priority-based rather than simply age-based: recent runs,
+    milestones, pinned history, and calendar-period representatives all get
+    a chance to survive before the hard count and size caps are applied.
     """
     if not entries:
         return [], []

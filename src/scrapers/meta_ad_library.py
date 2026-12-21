@@ -1,3 +1,11 @@
+"""Use Meta's Ad Library as supporting saturation evidence.
+
+The API is not treated as a demand or profitability source.  Missing,
+failed, or geographically incomplete API measurements remain available as
+manual-research links but are marked so the scoring pipeline can exclude
+them from measured opportunity scoring.
+"""
+
 import urllib.parse
 from dataclasses import dataclass
 from enum import Enum

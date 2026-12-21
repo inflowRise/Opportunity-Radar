@@ -163,6 +163,8 @@ try {
     # Production state lives in the Google Sheet (SignalState tab),
     # so the local cache file stays disposable. Process environment
     # wins over .env in config/settings.py (load_dotenv, no override).
+    # Production state belongs in the machine-owned Sheet, not in this
+    # worktree's disposable cache, so override any inherited local setting.
     $env:SIGNAL_CACHE_BACKEND = $SignalCacheBackend
     Write-Log "SIGNAL_CACHE_BACKEND=$SignalCacheBackend"
 

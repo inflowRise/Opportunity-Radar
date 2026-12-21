@@ -1,3 +1,9 @@
+"""Shared sheet schema and track-to-worksheet routing rules.
+
+Keeping the 11-column schema and routing in one module prevents live Sheets
+writes, dry-run previews, and tests from silently drifting apart.
+"""
+
 from abc import ABC, abstractmethod
 from typing import List, Dict, Optional
 import logging

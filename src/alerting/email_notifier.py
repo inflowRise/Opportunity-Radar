@@ -1,3 +1,10 @@
+"""Build and optionally send the daily opportunity digest.
+
+Email configuration is optional: when it is absent or the run is dry, the
+notifier produces a local preview rather than treating email as a required
+pipeline dependency.
+"""
+
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText

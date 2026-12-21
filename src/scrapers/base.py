@@ -1,3 +1,10 @@
+"""Shared contract and failure boundary for all signal collectors.
+
+Individual scrapers only need to implement ``fetch_signals``.  The common
+``run`` wrapper keeps one unavailable or malformed public source from
+terminating the entire multi-source radar run.
+"""
+
 from abc import ABC, abstractmethod
 from typing import List
 import logging

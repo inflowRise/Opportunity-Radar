@@ -1,3 +1,10 @@
+"""Live Google Sheets adapter used only when deployment credentials exist.
+
+This client owns worksheet creation, schema checks, and row appends.  It is
+kept separate from the mock logger so dry-runs can produce useful previews
+without making external writes.
+"""
+
 import json
 from collections import defaultdict
 from pathlib import Path
