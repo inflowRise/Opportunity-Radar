@@ -167,6 +167,18 @@ class EvidenceAnnotationTests(unittest.TestCase):
 
         self.assertTrue(cluster.has_complete_validation_evidence)
 
+    def test_radar_reports_fully_validated_topic(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = annotate_signals([
+            RawSignal("1", "Portable air purifier", "", "Google Trends", "u/1", "Facebook Ads", source_role="demand_signal"),
+            RawSignal("2", "Portable air purifier", "", "Meta", "u/2", "Facebook Ads", source_role="saturation_check"),
+        ])
+
+        summary, _, complete_topics = radar.log_evidence_summary(signals)
+
+        self.assertEqual(summary["complete_validation_cluster_count"], 1)
+        self.assertEqual(complete_topics, ["portable air purifier"])
+
     def test_cluster_without_validation_evidence_is_discovery_only(self):
         signal = RawSignal("1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads")
 
