@@ -123,3 +123,13 @@ class EvidenceAnnotationTests(unittest.TestCase):
         ]
 
         self.assertTrue(cluster.discovery_only)
+
+    def test_cluster_can_report_explicit_negative_evidence(self):
+        signal = RawSignal(
+            "1", "Portable air purifier", "", "Review", "u/1", "Facebook Ads",
+            metadata={"evidence_type": "negative"},
+        )
+
+        cluster = build_evidence_clusters([signal])["portable air purifier"]
+
+        self.assertTrue(cluster.has_negative_evidence)

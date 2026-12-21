@@ -17,6 +17,7 @@ EVIDENCE_TYPE_PAIN = "pain"
 EVIDENCE_TYPE_DEMAND = "demand"
 EVIDENCE_TYPE_SATURATION = "saturation"
 EVIDENCE_TYPE_DISCOVERY = "discovery"
+EVIDENCE_TYPE_NEGATIVE = "negative"
 VALIDATION_EVIDENCE_TYPES = frozenset({EVIDENCE_TYPE_DEMAND, EVIDENCE_TYPE_SATURATION})
 
 _EVIDENCE_TYPE_BY_ROLE = {
@@ -75,6 +76,11 @@ class EvidenceCluster:
     @property
     def has_validation_evidence(self) -> bool:
         return bool(self.validation_evidence_types)
+
+    @property
+    def has_negative_evidence(self) -> bool:
+        """Whether a future collector marked this cluster with negative evidence."""
+        return EVIDENCE_TYPE_NEGATIVE in self.evidence_types
 
     @property
     def discovery_only(self) -> bool:
