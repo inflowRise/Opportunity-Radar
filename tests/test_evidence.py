@@ -83,3 +83,20 @@ class EvidenceAnnotationTests(unittest.TestCase):
 
         self.assertEqual(cluster.independent_source_count, 1)
         self.assertFalse(cluster.corroborated)
+
+    def test_cluster_exposes_read_only_momentum_summary(self):
+        signals = [
+            RawSignal(
+                "1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads",
+                engagement_velocity={"seen_count": 2, "momentum": "rising"},
+            ),
+            RawSignal(
+                "2", "Portable air purifier", "", "Google Trends", "u/2", "Facebook Ads",
+                engagement_velocity={"seen_count": 1, "momentum": "new"},
+            ),
+        ]
+
+        cluster = build_evidence_clusters(signals)["portable air purifier"]
+
+        self.assertEqual(cluster.maximum_seen_count, 2)
+        self.assertEqual(cluster.momentum_labels, {"new", "rising"})

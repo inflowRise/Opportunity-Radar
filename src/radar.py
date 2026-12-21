@@ -189,7 +189,9 @@ class OpportunityRadar:
         )[:EVIDENCE_CLUSTER_LOG_LIMIT]
         top_cluster_summary = ", ".join(
             f"{cluster.topic} ({cluster.independent_source_count} sources, "
-            f"{len(cluster.signals)} signals)"
+            f"{len(cluster.signals)} signals, "
+            f"max seen {cluster.maximum_seen_count}, "
+            f"momentum {','.join(sorted(cluster.momentum_labels)) or 'unavailable'})"
             for cluster in top_clusters
         ) or "none"
         logger.info(

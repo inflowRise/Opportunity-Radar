@@ -48,6 +48,24 @@ class EvidenceCluster:
     def corroborated(self) -> bool:
         return self.independent_source_count >= 2
 
+    @property
+    def maximum_seen_count(self) -> int:
+        """Return the strongest historical signal count in this cluster."""
+        return max(
+            (int(signal.engagement_velocity.get("seen_count", 0))
+             for signal in self.signals),
+            default=0,
+        )
+
+    @property
+    def momentum_labels(self) -> Set[str]:
+        """Return observed cache momentum labels without inferring new ones."""
+        return {
+            signal.engagement_velocity["momentum"]
+            for signal in self.signals
+            if signal.engagement_velocity.get("momentum")
+        }
+
 
 def normalize_topic(value: str) -> str:
     """Return a stable, conservative key for grouping similar signal titles."""
