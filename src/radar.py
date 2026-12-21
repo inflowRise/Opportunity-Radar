@@ -6,8 +6,7 @@ from typing import List, Optional, Tuple
 
 from src.models import RawSignal, Opportunity, RadarReport
 from src.evidence import (
-    EVIDENCE_TYPE_DEMAND,
-    EVIDENCE_TYPE_SATURATION,
+    VALIDATION_EVIDENCE_TYPES,
     annotate_signals,
     build_evidence_clusters,
 )
@@ -204,7 +203,7 @@ class OpportunityRadar:
                 1
                 for signal in signals
                 if signal.metadata.get("evidence_type")
-                in {EVIDENCE_TYPE_DEMAND, EVIDENCE_TYPE_SATURATION}
+                in VALIDATION_EVIDENCE_TYPES
             ),
             "cluster_count": len(clusters),
             "corroborated_cluster_count": len(corroborated_clusters),
