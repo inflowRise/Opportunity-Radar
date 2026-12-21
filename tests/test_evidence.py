@@ -7,6 +7,7 @@ from src.evidence import (
     annotate_signals,
     build_evidence_clusters,
     classify_validation_gates,
+    normalize_signal_url,
     normalize_topic,
 )
 from src.models import RawSignal
@@ -156,6 +157,25 @@ class EvidenceAnnotationTests(unittest.TestCase):
 
         self.assertEqual(cluster.unique_url_count, 2)
         self.assertEqual(cluster.duplicate_url_count, 1)
+
+    def test_normalize_signal_url_removes_tracking_noise(self):
+        self.assertEqual(
+            normalize_signal_url(
+                "https://example.test/item?utm_source=feed&id=7&fbclid=abc#comments"
+            ),
+            "https://example.test/item?id=7",
+        )
+
+    def test_cluster_exposes_normalized_duplicate_url_diagnostics(self):
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item?utm_source=feed", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item?utm_campaign=spring", "Facebook Ads"),
+        ]
+
+        cluster = build_evidence_clusters(signals)["portable air purifier"]
+
+        self.assertEqual(cluster.duplicate_url_count, 0)
+        self.assertEqual(cluster.normalized_duplicate_url_count, 1)
 
     def test_cluster_exposes_read_only_freshness_diagnostics(self):
         signals = [
@@ -313,6 +333,17 @@ class EvidenceAnnotationTests(unittest.TestCase):
         summary, _, _, _ = radar.log_evidence_summary(signals)
 
         self.assertEqual(summary["duplicate_url_count"], 1)
+
+    def test_radar_evidence_summary_counts_normalized_duplicate_urls(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item?utm_source=feed", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item?utm_campaign=spring", "Facebook Ads"),
+        ]
+
+        summary, _, _, _ = radar.log_evidence_summary(signals)
+
+        self.assertEqual(summary["normalized_duplicate_url_count"], 1)
 
     def test_empty_evidence_summary_is_stable(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)

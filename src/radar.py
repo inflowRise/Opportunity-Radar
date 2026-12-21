@@ -244,6 +244,10 @@ class OpportunityRadar:
             "duplicate_url_count": sum(
                 cluster.duplicate_url_count for cluster in clusters.values()
             ),
+            "normalized_duplicate_url_count": sum(
+                cluster.normalized_duplicate_url_count
+                for cluster in clusters.values()
+            ),
         }
         corroborated_topics = sorted(cluster.topic for cluster in corroborated_clusters)
         complete_validation_topics = sorted(

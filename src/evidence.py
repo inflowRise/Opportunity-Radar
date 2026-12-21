@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Dict, Iterable, List, Set
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from src.models import RawSignal
 
@@ -38,6 +39,22 @@ _TOPIC_STOP_WORDS = frozenset({
     "to", "with",
 })
 TOPIC_TOKEN_LIMIT = 8
+_TRACKING_QUERY_PREFIX = "utm_"
+_TRACKING_QUERY_KEYS = frozenset({"fbclid", "gclid"})
+
+
+def normalize_signal_url(value: str) -> str:
+    """Normalize common tracking noise for read-only duplicate diagnostics."""
+    if not value:
+        return ""
+    parts = urlsplit(value)
+    query = [
+        (key, item)
+        for key, item in parse_qsl(parts.query, keep_blank_values=True)
+        if not key.lower().startswith(_TRACKING_QUERY_PREFIX)
+        and key.lower() not in _TRACKING_QUERY_KEYS
+    ]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), ""))
 
 
 @dataclass
@@ -67,6 +84,21 @@ class EvidenceCluster:
         """Return repeated non-empty URLs, a diagnostic for copied evidence."""
         url_count = sum(1 for signal in self.signals if signal.url)
         return max(0, url_count - self.unique_url_count)
+
+    @property
+    def normalized_unique_url_count(self) -> int:
+        """Return distinct URLs after removing common tracking noise."""
+        return len({
+            normalize_signal_url(signal.url)
+            for signal in self.signals
+            if signal.url
+        })
+
+    @property
+    def normalized_duplicate_url_count(self) -> int:
+        """Return duplicates revealed by normalized URL comparison."""
+        url_count = sum(1 for signal in self.signals if signal.url)
+        return max(0, url_count - self.normalized_unique_url_count)
 
     @property
     def maximum_seen_count(self) -> int:
