@@ -181,6 +181,19 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(summary["complete_validation_cluster_count"], 1)
         self.assertEqual(complete_topics, ["portable air purifier"])
 
+    def test_radar_orders_multiple_corroborated_topics_deterministically(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = annotate_signals([
+            RawSignal("1", "Zebra filter", "", "Reddit", "u/1", "Facebook Ads"),
+            RawSignal("2", "Zebra filter", "", "Trends", "u/2", "Facebook Ads"),
+            RawSignal("3", "Apple filter", "", "Reddit", "u/3", "Facebook Ads"),
+            RawSignal("4", "Apple filter", "", "Trends", "u/4", "Facebook Ads"),
+        ])
+
+        _, topics, _ = radar.log_evidence_summary(signals)
+
+        self.assertEqual(topics, ["apple filter", "zebra filter"])
+
     def test_cluster_without_validation_evidence_is_discovery_only(self):
         signal = RawSignal("1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads")
 
