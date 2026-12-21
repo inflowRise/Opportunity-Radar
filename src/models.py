@@ -110,6 +110,7 @@ class RadarReport:
     alerts_dispatched: int = 0
     evidence_summary: Dict[str, int] = field(default_factory=dict)
     corroborated_topics: List[str] = field(default_factory=list)
+    complete_validation_topics: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -119,5 +120,6 @@ class RadarReport:
             "alerts_dispatched": self.alerts_dispatched,
             "evidence_summary": self.evidence_summary,
             "corroborated_topics": self.corroborated_topics,
+            "complete_validation_topics": self.complete_validation_topics,
             "opportunities": [opp.to_dict() for opp in self.opportunities]
         }

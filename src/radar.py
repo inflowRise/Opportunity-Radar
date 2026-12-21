@@ -213,8 +213,9 @@ class OpportunityRadar:
             "discovery_only_cluster_count": len(discovery_only_clusters),
             "negative_evidence_cluster_count": len(negative_evidence_clusters),
         }
-        corroborated_topics = sorted(
-            cluster.topic for cluster in corroborated_clusters
+        corroborated_topics = sorted(cluster.topic for cluster in corroborated_clusters)
+        complete_validation_topics = sorted(
+            cluster.topic for cluster in complete_validation_clusters
         )
         top_clusters = sorted(
             clusters.values(),
@@ -243,7 +244,7 @@ class OpportunityRadar:
             summary["negative_evidence_cluster_count"],
             top_cluster_summary,
         )
-        return summary, corroborated_topics
+        return summary, corroborated_topics, complete_validation_topics
 
     def score_opportunities(self, signals: List[RawSignal]) -> List[Opportunity]:
         """Synthesizes raw signals into high-potential scored opportunities."""
@@ -328,7 +329,11 @@ class OpportunityRadar:
 
         # 1. Scrape Signals
         signals = self.collect_signals()
-        evidence_summary, corroborated_topics = self.log_evidence_summary(signals)
+        (
+            evidence_summary,
+            corroborated_topics,
+            complete_validation_topics,
+        ) = self.log_evidence_summary(signals)
 
         # 2. Score with AI Fallback Engine
         opportunities = self.score_opportunities(signals)
@@ -347,6 +352,7 @@ class OpportunityRadar:
             alerts_dispatched=1 if alerts_sent else 0,
             evidence_summary=evidence_summary,
             corroborated_topics=corroborated_topics,
+            complete_validation_topics=complete_validation_topics,
         )
 
         logger.info(f"============================================================")

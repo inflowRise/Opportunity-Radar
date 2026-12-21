@@ -197,6 +197,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
             report.to_dict()["evidence_summary"], report.evidence_summary
         )
         self.assertEqual(report.corroborated_topics, [])
+        self.assertEqual(report.complete_validation_topics, [])
 
     def test_radar_evidence_summary_names_corroborated_topics(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
@@ -205,17 +206,19 @@ class EvidenceAnnotationTests(unittest.TestCase):
             RawSignal("2", "Portable air purifier", "", "Google Trends", "u/2", "Facebook Ads"),
         ])
 
-        summary, topics = radar.log_evidence_summary(signals)
+        summary, topics, complete_topics = radar.log_evidence_summary(signals)
 
         self.assertEqual(summary["corroborated_cluster_count"], 1)
         self.assertEqual(topics, ["portable air purifier"])
+        self.assertEqual(complete_topics, [])
 
     def test_empty_evidence_summary_is_stable(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
 
-        summary, topics = radar.log_evidence_summary([])
+        summary, topics, complete_topics = radar.log_evidence_summary([])
 
         self.assertEqual(summary["cluster_count"], 0)
         self.assertEqual(summary["validated_signal_count"], 0)
         self.assertEqual(summary["complete_validation_cluster_count"], 0)
         self.assertEqual(topics, [])
+        self.assertEqual(complete_topics, [])
