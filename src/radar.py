@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from src.models import RawSignal, Opportunity, RadarReport
-from src.evidence import annotate_signals
+from src.evidence import annotate_signals, build_evidence_clusters
 from src.cache import build_signal_state_cache
 from src.scrapers import (
     RedditScraper,
@@ -34,6 +34,7 @@ from config.constants import (
 from config.settings import settings
 
 PIPELINE_LOGGER_NAME = "OpportunityRadar.Pipeline"
+EVIDENCE_CLUSTER_LOG_LIMIT = 5
 logger = logging.getLogger(PIPELINE_LOGGER_NAME)
 
 
@@ -84,6 +85,7 @@ class OpportunityRadar:
                 with open(mock_file, "r", encoding=TEXT_ENCODING) as f:
                     data = json.load(f)
                 signals = [RawSignal(**item) for item in data]
+                signals = annotate_signals(signals)
                 logger.info(f"Loaded {len(signals)} signals from {mock_file.name}")
                 return signals
             else:
@@ -170,6 +172,33 @@ class OpportunityRadar:
         logger.info(f"Total raw signals gathered: {len(signals)}")
         return signals
 
+    def log_evidence_summary(self, signals: List[RawSignal]) -> None:
+        """Log aggregate evidence-cluster diagnostics without affecting the run."""
+        clusters = build_evidence_clusters(signals)
+        corroborated_clusters = [
+            cluster for cluster in clusters.values() if cluster.corroborated
+        ]
+        top_clusters = sorted(
+            clusters.values(),
+            key=lambda cluster: (
+                cluster.independent_source_count,
+                len(cluster.signals),
+                cluster.topic,
+            ),
+            reverse=True,
+        )[:EVIDENCE_CLUSTER_LOG_LIMIT]
+        top_cluster_summary = ", ".join(
+            f"{cluster.topic} ({cluster.independent_source_count} sources, "
+            f"{len(cluster.signals)} signals)"
+            for cluster in top_clusters
+        ) or "none"
+        logger.info(
+            "Evidence clusters: %d total, %d corroborated; top: %s",
+            len(clusters),
+            len(corroborated_clusters),
+            top_cluster_summary,
+        )
+
     def score_opportunities(self, signals: List[RawSignal]) -> List[Opportunity]:
         """Synthesizes raw signals into high-potential scored opportunities."""
         if not signals:
@@ -253,6 +282,7 @@ class OpportunityRadar:
 
         # 1. Scrape Signals
         signals = self.collect_signals()
+        self.log_evidence_summary(signals)
 
         # 2. Score with AI Fallback Engine
         opportunities = self.score_opportunities(signals)

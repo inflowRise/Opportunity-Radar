@@ -74,3 +74,12 @@ class EvidenceAnnotationTests(unittest.TestCase):
         result = annotate_signals([signal])[0]
 
         self.assertEqual(result.metadata["normalized_topic"], "curated topic")
+
+    def test_single_source_cluster_is_not_corroborated(self):
+        signal = RawSignal("1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads")
+
+        annotate_signals([signal])
+        cluster = build_evidence_clusters([signal])["portable air purifier"]
+
+        self.assertEqual(cluster.independent_source_count, 1)
+        self.assertFalse(cluster.corroborated)
