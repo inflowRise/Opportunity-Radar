@@ -108,6 +108,7 @@ class RadarReport:
     opportunities_found: int
     opportunities: List[Opportunity]
     alerts_dispatched: int = 0
+    evidence_summary: Dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -115,5 +116,6 @@ class RadarReport:
             "signals_scanned": self.signals_scanned,
             "opportunities_found": self.opportunities_found,
             "alerts_dispatched": self.alerts_dispatched,
+            "evidence_summary": self.evidence_summary,
             "opportunities": [opp.to_dict() for opp in self.opportunities]
         }

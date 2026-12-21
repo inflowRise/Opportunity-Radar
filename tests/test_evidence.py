@@ -6,6 +6,7 @@ from src.evidence import (
     normalize_topic,
 )
 from src.models import RawSignal
+from src.radar import OpportunityRadar
 
 
 class EvidenceAnnotationTests(unittest.TestCase):
@@ -133,3 +134,13 @@ class EvidenceAnnotationTests(unittest.TestCase):
         cluster = build_evidence_clusters([signal])["portable air purifier"]
 
         self.assertTrue(cluster.has_negative_evidence)
+
+    def test_radar_report_includes_read_only_evidence_summary(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+
+        report = radar.run()
+
+        self.assertEqual(report.evidence_summary["cluster_count"], 5)
+        self.assertEqual(
+            report.to_dict()["evidence_summary"], report.evidence_summary
+        )

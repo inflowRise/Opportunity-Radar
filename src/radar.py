@@ -172,8 +172,8 @@ class OpportunityRadar:
         logger.info(f"Total raw signals gathered: {len(signals)}")
         return signals
 
-    def log_evidence_summary(self, signals: List[RawSignal]) -> None:
-        """Log aggregate evidence-cluster diagnostics without affecting the run."""
+    def log_evidence_summary(self, signals: List[RawSignal]) -> dict:
+        """Return and log aggregate evidence diagnostics without affecting the run."""
         clusters = build_evidence_clusters(signals)
         corroborated_clusters = [
             cluster for cluster in clusters.values() if cluster.corroborated
@@ -187,6 +187,13 @@ class OpportunityRadar:
         negative_evidence_clusters = [
             cluster for cluster in clusters.values() if cluster.has_negative_evidence
         ]
+        summary = {
+            "cluster_count": len(clusters),
+            "corroborated_cluster_count": len(corroborated_clusters),
+            "validation_cluster_count": len(validation_clusters),
+            "discovery_only_cluster_count": len(discovery_only_clusters),
+            "negative_evidence_cluster_count": len(negative_evidence_clusters),
+        }
         top_clusters = sorted(
             clusters.values(),
             key=lambda cluster: (
@@ -205,13 +212,14 @@ class OpportunityRadar:
         ) or "none"
         logger.info(
             "Evidence clusters: %d total, %d corroborated, %d with validation evidence, %d discovery-only, %d with negative evidence; top: %s",
-            len(clusters),
-            len(corroborated_clusters),
-            len(validation_clusters),
-            len(discovery_only_clusters),
-            len(negative_evidence_clusters),
+            summary["cluster_count"],
+            summary["corroborated_cluster_count"],
+            summary["validation_cluster_count"],
+            summary["discovery_only_cluster_count"],
+            summary["negative_evidence_cluster_count"],
             top_cluster_summary,
         )
+        return summary
 
     def score_opportunities(self, signals: List[RawSignal]) -> List[Opportunity]:
         """Synthesizes raw signals into high-potential scored opportunities."""
@@ -296,7 +304,7 @@ class OpportunityRadar:
 
         # 1. Scrape Signals
         signals = self.collect_signals()
-        self.log_evidence_summary(signals)
+        evidence_summary = self.log_evidence_summary(signals)
 
         # 2. Score with AI Fallback Engine
         opportunities = self.score_opportunities(signals)
@@ -312,7 +320,8 @@ class OpportunityRadar:
             signals_scanned=len(signals),
             opportunities_found=len(opportunities),
             opportunities=opportunities,
-            alerts_dispatched=1 if alerts_sent else 0
+            alerts_dispatched=1 if alerts_sent else 0,
+            evidence_summary=evidence_summary,
         )
 
         logger.info(f"============================================================")
