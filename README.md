@@ -497,6 +497,28 @@ or `complete`; corroborated topics include their independent-source counts.
 The next stage is explicit discovery-versus-validation gates. Scores and
 filtering remain unchanged until that behavior is designed and tested.
 
+### Signal-quality review rubric
+
+Before changing scoring or filtering, review a sample of clusters using the
+same labels each time. Record one row per cluster with:
+
+`run_date, topic, usefulness, novelty, commercial_intent, source_independence,
+freshness, validation_status, duplicate_concern, notes`
+
+Use these labels:
+
+- `usefulness`: `useful`, `unclear`, or `noise`
+- `novelty`: `new`, `known`, or `unclear`
+- `commercial_intent`: `clear`, `possible`, or `absent`
+- `source_independence`: `independent`, `same_url`, `single_source`, or `unclear`
+- `freshness`: `persistent`, `one_day`, `stale`, or `unknown`
+- `duplicate_concern`: `none`, `url_duplicate`, `normalized_url_duplicate`, or `topic_duplicate`
+
+Keep the review set outside runtime data and never include raw credentials or
+private signal content. Use the labels to evaluate precision at the top of the
+report and to decide which diagnostic should change next; do not tune scores
+from a single example.
+
 ---
 
 ## 🔒 Security & Privacy
