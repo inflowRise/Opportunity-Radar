@@ -17,6 +17,11 @@ EVIDENCE_TYPE_PAIN = "pain"
 EVIDENCE_TYPE_DEMAND = "demand"
 EVIDENCE_TYPE_SATURATION = "saturation"
 EVIDENCE_TYPE_DISCOVERY = "discovery"
+EVIDENCE_TYPE_NEGATIVE = "negative"
+VALIDATION_EVIDENCE_TYPES = frozenset({EVIDENCE_TYPE_DEMAND, EVIDENCE_TYPE_SATURATION})
+VALIDATION_STATUS_DISCOVERY_ONLY = "discovery_only"
+VALIDATION_STATUS_PARTIAL = "partial"
+VALIDATION_STATUS_COMPLETE = "complete"
 
 _EVIDENCE_TYPE_BY_ROLE = {
     "pain_discovery": EVIDENCE_TYPE_PAIN,
@@ -47,6 +52,57 @@ class EvidenceCluster:
     @property
     def corroborated(self) -> bool:
         return self.independent_source_count >= 2
+
+    @property
+    def maximum_seen_count(self) -> int:
+        """Return the strongest historical signal count in this cluster."""
+        return max(
+            (int(signal.engagement_velocity.get("seen_count", 0))
+             for signal in self.signals),
+            default=0,
+        )
+
+    @property
+    def momentum_labels(self) -> Set[str]:
+        """Return observed cache momentum labels without inferring new ones."""
+        return {
+            signal.engagement_velocity["momentum"]
+            for signal in self.signals
+            if signal.engagement_velocity.get("momentum")
+        }
+
+    @property
+    def validation_evidence_types(self) -> Set[str]:
+        """Return validation evidence types present in this cluster."""
+        return self.evidence_types.intersection(VALIDATION_EVIDENCE_TYPES)
+
+    @property
+    def has_validation_evidence(self) -> bool:
+        return bool(self.validation_evidence_types)
+
+    @property
+    def has_complete_validation_evidence(self) -> bool:
+        """Whether both demand and saturation evidence are represented."""
+        return self.validation_evidence_types == VALIDATION_EVIDENCE_TYPES
+
+    @property
+    def validation_status(self) -> str:
+        """Classify validation coverage without applying a gate."""
+        if self.has_complete_validation_evidence:
+            return VALIDATION_STATUS_COMPLETE
+        if self.has_validation_evidence:
+            return VALIDATION_STATUS_PARTIAL
+        return VALIDATION_STATUS_DISCOVERY_ONLY
+
+    @property
+    def has_negative_evidence(self) -> bool:
+        """Whether a future collector marked this cluster with negative evidence."""
+        return EVIDENCE_TYPE_NEGATIVE in self.evidence_types
+
+    @property
+    def discovery_only(self) -> bool:
+        """Whether this cluster lacks demand or saturation validation evidence."""
+        return not self.has_validation_evidence
 
 
 def normalize_topic(value: str) -> str:

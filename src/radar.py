@@ -2,10 +2,17 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from src.models import RawSignal, Opportunity, RadarReport
-from src.evidence import annotate_signals
+from src.evidence import (
+    VALIDATION_EVIDENCE_TYPES,
+    VALIDATION_STATUS_COMPLETE,
+    VALIDATION_STATUS_DISCOVERY_ONLY,
+    VALIDATION_STATUS_PARTIAL,
+    annotate_signals,
+    build_evidence_clusters,
+)
 from src.cache import build_signal_state_cache
 from src.scrapers import (
     RedditScraper,
@@ -34,6 +41,7 @@ from config.constants import (
 from config.settings import settings
 
 PIPELINE_LOGGER_NAME = "OpportunityRadar.Pipeline"
+EVIDENCE_CLUSTER_LOG_LIMIT = 5
 logger = logging.getLogger(PIPELINE_LOGGER_NAME)
 
 
@@ -84,6 +92,7 @@ class OpportunityRadar:
                 with open(mock_file, "r", encoding=TEXT_ENCODING) as f:
                     data = json.load(f)
                 signals = [RawSignal(**item) for item in data]
+                signals = annotate_signals(signals)
                 logger.info(f"Loaded {len(signals)} signals from {mock_file.name}")
                 return signals
             else:
@@ -170,6 +179,104 @@ class OpportunityRadar:
         logger.info(f"Total raw signals gathered: {len(signals)}")
         return signals
 
+    def log_evidence_summary(
+        self, signals: List[RawSignal]
+    ) -> Tuple[Dict[str, int], List[str], List[str]]:
+        """Return and log aggregate evidence diagnostics without affecting the run."""
+        clusters = build_evidence_clusters(signals)
+        corroborated_clusters = [
+            cluster for cluster in clusters.values() if cluster.corroborated
+        ]
+        validation_clusters = [
+            cluster for cluster in clusters.values() if cluster.has_validation_evidence
+        ]
+        complete_validation_clusters = [
+            cluster
+            for cluster in clusters.values()
+            if cluster.has_complete_validation_evidence
+        ]
+        validation_status_counts = {
+            status: sum(
+                cluster.validation_status == status for cluster in clusters.values()
+            )
+            for status in (
+                VALIDATION_STATUS_COMPLETE,
+                VALIDATION_STATUS_PARTIAL,
+                VALIDATION_STATUS_DISCOVERY_ONLY,
+            )
+        }
+        discovery_only_clusters = [
+            cluster for cluster in clusters.values() if cluster.discovery_only
+        ]
+        negative_evidence_clusters = [
+            cluster for cluster in clusters.values() if cluster.has_negative_evidence
+        ]
+        summary = {
+            "validated_signal_count": sum(
+                1
+                for signal in signals
+                if signal.metadata.get("evidence_type")
+                in VALIDATION_EVIDENCE_TYPES
+            ),
+            "cluster_count": len(clusters),
+            "corroborated_cluster_count": len(corroborated_clusters),
+            "validation_cluster_count": len(validation_clusters),
+            "complete_validation_cluster_count": len(complete_validation_clusters),
+            "complete_validation_status_count": validation_status_counts[
+                VALIDATION_STATUS_COMPLETE
+            ],
+            "partial_validation_status_count": validation_status_counts[
+                VALIDATION_STATUS_PARTIAL
+            ],
+            "discovery_only_status_count": validation_status_counts[
+                VALIDATION_STATUS_DISCOVERY_ONLY
+            ],
+            "discovery_only_cluster_count": len(discovery_only_clusters),
+            "negative_evidence_cluster_count": len(negative_evidence_clusters),
+        }
+        corroborated_topics = sorted(cluster.topic for cluster in corroborated_clusters)
+        complete_validation_topics = sorted(
+            cluster.topic for cluster in complete_validation_clusters
+        )
+        corroborated_topic_source_counts = {
+            cluster.topic: cluster.independent_source_count
+            for cluster in sorted(corroborated_clusters, key=lambda item: item.topic)
+        }
+        top_clusters = sorted(
+            clusters.values(),
+            key=lambda cluster: (
+                cluster.independent_source_count,
+                len(cluster.signals),
+                cluster.topic,
+            ),
+            reverse=True,
+        )[:EVIDENCE_CLUSTER_LOG_LIMIT]
+        top_cluster_summary = ", ".join(
+            f"{cluster.topic} ({cluster.independent_source_count} sources, "
+            f"{len(cluster.signals)} signals, "
+            f"max seen {cluster.maximum_seen_count}, "
+            f"momentum {','.join(sorted(cluster.momentum_labels)) or 'unavailable'})"
+            for cluster in top_clusters
+        ) or "none"
+        logger.info(
+            "Evidence summary: %d validated signals; clusters: %d total, %d corroborated, %d with validation evidence, %d complete validation, %d partial validation, %d discovery-only, %d with negative evidence; top: %s",
+            summary["validated_signal_count"],
+            summary["cluster_count"],
+            summary["corroborated_cluster_count"],
+            summary["validation_cluster_count"],
+            summary["complete_validation_cluster_count"],
+            summary["partial_validation_status_count"],
+            summary["discovery_only_cluster_count"],
+            summary["negative_evidence_cluster_count"],
+            top_cluster_summary,
+        )
+        return (
+            summary,
+            corroborated_topics,
+            complete_validation_topics,
+            corroborated_topic_source_counts,
+        )
+
     def score_opportunities(self, signals: List[RawSignal]) -> List[Opportunity]:
         """Synthesizes raw signals into high-potential scored opportunities."""
         if not signals:
@@ -253,6 +360,12 @@ class OpportunityRadar:
 
         # 1. Scrape Signals
         signals = self.collect_signals()
+        (
+            evidence_summary,
+            corroborated_topics,
+            complete_validation_topics,
+            corroborated_topic_source_counts,
+        ) = self.log_evidence_summary(signals)
 
         # 2. Score with AI Fallback Engine
         opportunities = self.score_opportunities(signals)
@@ -268,7 +381,11 @@ class OpportunityRadar:
             signals_scanned=len(signals),
             opportunities_found=len(opportunities),
             opportunities=opportunities,
-            alerts_dispatched=1 if alerts_sent else 0
+            alerts_dispatched=1 if alerts_sent else 0,
+            evidence_summary=evidence_summary,
+            corroborated_topics=corroborated_topics,
+            complete_validation_topics=complete_validation_topics,
+            corroborated_topic_source_counts=corroborated_topic_source_counts,
         )
 
         logger.info(f"============================================================")
