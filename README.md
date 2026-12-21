@@ -491,6 +491,8 @@ git branch -a
 The pipeline now reports normalized evidence clusters, independent-source
 corroboration, momentum coverage, discovery-only clusters, negative-evidence
 markers, and complete demand-plus-saturation validation in `RadarReport`.
+Clusters also expose read-only validation status as `discovery_only`, `partial`,
+or `complete`.
 
 The next stage is explicit discovery-versus-validation gates. Scores and
 filtering remain unchanged until that behavior is designed and tested.

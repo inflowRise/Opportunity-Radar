@@ -7,6 +7,9 @@ from typing import Dict, List, Optional, Tuple
 from src.models import RawSignal, Opportunity, RadarReport
 from src.evidence import (
     VALIDATION_EVIDENCE_TYPES,
+    VALIDATION_STATUS_COMPLETE,
+    VALIDATION_STATUS_DISCOVERY_ONLY,
+    VALIDATION_STATUS_PARTIAL,
     annotate_signals,
     build_evidence_clusters,
 )
@@ -192,6 +195,16 @@ class OpportunityRadar:
             for cluster in clusters.values()
             if cluster.has_complete_validation_evidence
         ]
+        validation_status_counts = {
+            status: sum(
+                cluster.validation_status == status for cluster in clusters.values()
+            )
+            for status in (
+                VALIDATION_STATUS_COMPLETE,
+                VALIDATION_STATUS_PARTIAL,
+                VALIDATION_STATUS_DISCOVERY_ONLY,
+            )
+        }
         discovery_only_clusters = [
             cluster for cluster in clusters.values() if cluster.discovery_only
         ]
@@ -209,6 +222,15 @@ class OpportunityRadar:
             "corroborated_cluster_count": len(corroborated_clusters),
             "validation_cluster_count": len(validation_clusters),
             "complete_validation_cluster_count": len(complete_validation_clusters),
+            "complete_validation_status_count": validation_status_counts[
+                VALIDATION_STATUS_COMPLETE
+            ],
+            "partial_validation_status_count": validation_status_counts[
+                VALIDATION_STATUS_PARTIAL
+            ],
+            "discovery_only_status_count": validation_status_counts[
+                VALIDATION_STATUS_DISCOVERY_ONLY
+            ],
             "discovery_only_cluster_count": len(discovery_only_clusters),
             "negative_evidence_cluster_count": len(negative_evidence_clusters),
         }

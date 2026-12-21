@@ -19,6 +19,9 @@ EVIDENCE_TYPE_SATURATION = "saturation"
 EVIDENCE_TYPE_DISCOVERY = "discovery"
 EVIDENCE_TYPE_NEGATIVE = "negative"
 VALIDATION_EVIDENCE_TYPES = frozenset({EVIDENCE_TYPE_DEMAND, EVIDENCE_TYPE_SATURATION})
+VALIDATION_STATUS_DISCOVERY_ONLY = "discovery_only"
+VALIDATION_STATUS_PARTIAL = "partial"
+VALIDATION_STATUS_COMPLETE = "complete"
 
 _EVIDENCE_TYPE_BY_ROLE = {
     "pain_discovery": EVIDENCE_TYPE_PAIN,
@@ -81,6 +84,15 @@ class EvidenceCluster:
     def has_complete_validation_evidence(self) -> bool:
         """Whether both demand and saturation evidence are represented."""
         return self.validation_evidence_types == VALIDATION_EVIDENCE_TYPES
+
+    @property
+    def validation_status(self) -> str:
+        """Classify validation coverage without applying a gate."""
+        if self.has_complete_validation_evidence:
+            return VALIDATION_STATUS_COMPLETE
+        if self.has_validation_evidence:
+            return VALIDATION_STATUS_PARTIAL
+        return VALIDATION_STATUS_DISCOVERY_ONLY
 
     @property
     def has_negative_evidence(self) -> bool:

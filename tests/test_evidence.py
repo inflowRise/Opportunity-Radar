@@ -154,6 +154,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(cluster.validation_evidence_types, {"demand"})
         self.assertFalse(cluster.discovery_only)
         self.assertFalse(cluster.has_complete_validation_evidence)
+        self.assertEqual(cluster.validation_status, "partial")
 
     def test_cluster_with_demand_and_saturation_is_fully_validated(self):
         signals = [
@@ -166,6 +167,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
         ]
 
         self.assertTrue(cluster.has_complete_validation_evidence)
+        self.assertEqual(cluster.validation_status, "complete")
 
     def test_radar_reports_fully_validated_topic(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
@@ -187,6 +189,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
         ]
 
         self.assertTrue(cluster.discovery_only)
+        self.assertEqual(cluster.validation_status, "discovery_only")
 
     def test_cluster_can_report_explicit_negative_evidence(self):
         signal = RawSignal(
@@ -236,5 +239,19 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(summary["cluster_count"], 0)
         self.assertEqual(summary["validated_signal_count"], 0)
         self.assertEqual(summary["complete_validation_cluster_count"], 0)
+        self.assertEqual(summary["discovery_only_status_count"], 0)
         self.assertEqual(topics, [])
+
+    def test_report_counts_validation_statuses(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = annotate_signals([
+            RawSignal("1", "Demand only", "", "Trends", "u/1", "Facebook Ads", source_role="demand_signal"),
+            RawSignal("2", "Saturation only", "", "Meta", "u/2", "Facebook Ads", source_role="saturation_check"),
+            RawSignal("3", "Discovery only", "", "Reddit", "u/3", "Facebook Ads"),
+        ])
+
+        summary, _, _ = radar.log_evidence_summary(signals)
+
+        self.assertEqual(summary["partial_validation_status_count"], 2)
+        self.assertEqual(summary["discovery_only_status_count"], 1)
         self.assertEqual(complete_topics, [])
