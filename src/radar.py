@@ -2,7 +2,7 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from src.models import RawSignal, Opportunity, RadarReport
 from src.evidence import (
@@ -177,7 +177,9 @@ class OpportunityRadar:
         logger.info(f"Total raw signals gathered: {len(signals)}")
         return signals
 
-    def log_evidence_summary(self, signals: List[RawSignal]) -> dict:
+    def log_evidence_summary(
+        self, signals: List[RawSignal]
+    ) -> Tuple[dict, List[str]]:
         """Return and log aggregate evidence diagnostics without affecting the run."""
         clusters = build_evidence_clusters(signals)
         corroborated_clusters = [
@@ -205,6 +207,9 @@ class OpportunityRadar:
             "discovery_only_cluster_count": len(discovery_only_clusters),
             "negative_evidence_cluster_count": len(negative_evidence_clusters),
         }
+        corroborated_topics = sorted(
+            cluster.topic for cluster in corroborated_clusters
+        )
         top_clusters = sorted(
             clusters.values(),
             key=lambda cluster: (
@@ -231,7 +236,7 @@ class OpportunityRadar:
             summary["negative_evidence_cluster_count"],
             top_cluster_summary,
         )
-        return summary
+        return summary, corroborated_topics
 
     def score_opportunities(self, signals: List[RawSignal]) -> List[Opportunity]:
         """Synthesizes raw signals into high-potential scored opportunities."""
@@ -316,7 +321,7 @@ class OpportunityRadar:
 
         # 1. Scrape Signals
         signals = self.collect_signals()
-        evidence_summary = self.log_evidence_summary(signals)
+        evidence_summary, corroborated_topics = self.log_evidence_summary(signals)
 
         # 2. Score with AI Fallback Engine
         opportunities = self.score_opportunities(signals)
@@ -334,6 +339,7 @@ class OpportunityRadar:
             opportunities=opportunities,
             alerts_dispatched=1 if alerts_sent else 0,
             evidence_summary=evidence_summary,
+            corroborated_topics=corroborated_topics,
         )
 
         logger.info(f"============================================================")

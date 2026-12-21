@@ -145,3 +145,4 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(
             report.to_dict()["evidence_summary"], report.evidence_summary
         )
+        self.assertEqual(report.corroborated_topics, [])
