@@ -223,7 +223,7 @@ class OpportunityRadar:
             cluster for cluster in clusters.values() if cluster.has_negative_evidence
         ]
         persistent_clusters = [
-            cluster for cluster in clusters.values() if cluster.observation_span_days > 0
+            cluster for cluster in clusters.values() if cluster.persistent
         ]
         summary = {
             "validated_signal_count": sum(

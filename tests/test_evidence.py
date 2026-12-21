@@ -214,6 +214,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(cluster.first_seen, "2026-01-03")
         self.assertEqual(cluster.last_seen, "2026-01-12")
         self.assertEqual(cluster.observation_span_days, 9)
+        self.assertTrue(cluster.persistent)
 
     def test_cluster_ignores_malformed_freshness_dates(self):
         signal = RawSignal(
@@ -226,6 +227,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(cluster.first_seen, "")
         self.assertEqual(cluster.last_seen, "")
         self.assertEqual(cluster.observation_span_days, 0)
+        self.assertFalse(cluster.persistent)
 
     def test_cluster_identifies_validation_evidence_without_gating(self):
         signal = RawSignal(

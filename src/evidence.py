@@ -154,6 +154,11 @@ class EvidenceCluster:
         ).days
 
     @property
+    def persistent(self) -> bool:
+        """Whether this cluster was observed across more than one calendar day."""
+        return self.observation_span_days > 0
+
+    @property
     def momentum_labels(self) -> Set[str]:
         """Return observed cache momentum labels without inferring new ones."""
         return {
