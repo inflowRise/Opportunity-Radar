@@ -1,8 +1,12 @@
 import unittest
 
 from src.evidence import (
+    GATE_DISCOVERY,
+    GATE_NEEDS_VALIDATION,
+    GATE_VALIDATION_CANDIDATE,
     annotate_signals,
     build_evidence_clusters,
+    classify_validation_gates,
     normalize_topic,
 )
 from src.models import RawSignal
@@ -272,3 +276,38 @@ class EvidenceAnnotationTests(unittest.TestCase):
 
         self.assertEqual(summary["partial_validation_status_count"], 2)
         self.assertEqual(summary["discovery_only_status_count"], 1)
+
+    def test_validation_gate_classifies_discovery_partial_and_complete(self):
+        signals = annotate_signals([
+            RawSignal("1", "Discovery topic", "", "Reddit", "u/1", "Facebook Ads"),
+            RawSignal("2", "Demand topic", "", "Trends", "u/2", "Facebook Ads", source_role="demand_signal"),
+            RawSignal("3", "Complete topic", "", "Trends", "u/3", "Facebook Ads", source_role="demand_signal"),
+            RawSignal("4", "Complete topic", "", "Meta", "u/4", "Facebook Ads", source_role="saturation_check"),
+        ])
+
+        gates = classify_validation_gates(build_evidence_clusters(signals).values())
+
+        self.assertEqual(gates, {
+            "complete topic": GATE_VALIDATION_CANDIDATE,
+            "demand topic": GATE_NEEDS_VALIDATION,
+            "discovery topic": GATE_DISCOVERY,
+        })
+
+    def test_validation_gate_does_not_require_corroboration(self):
+        signal = RawSignal(
+            "1", "Complete topic", "", "One source", "u/1", "Facebook Ads",
+            metadata={"source_name": "shared source"},
+            source_role="demand_signal",
+        )
+        signal_two = RawSignal(
+            "2", "Complete topic", "", "Same source", "u/2", "Facebook Ads",
+            metadata={"source_name": "shared source"},
+            source_role="saturation_check",
+        )
+
+        cluster = build_evidence_clusters(annotate_signals([signal, signal_two]))[
+            "complete topic"
+        ]
+
+        self.assertFalse(cluster.corroborated)
+        self.assertEqual(classify_validation_gates([cluster])["complete topic"], GATE_VALIDATION_CANDIDATE)

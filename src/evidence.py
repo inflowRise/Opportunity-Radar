@@ -22,6 +22,9 @@ VALIDATION_EVIDENCE_TYPES = frozenset({EVIDENCE_TYPE_DEMAND, EVIDENCE_TYPE_SATUR
 VALIDATION_STATUS_DISCOVERY_ONLY = "discovery_only"
 VALIDATION_STATUS_PARTIAL = "partial"
 VALIDATION_STATUS_COMPLETE = "complete"
+GATE_DISCOVERY = "discovery"
+GATE_NEEDS_VALIDATION = "needs_validation"
+GATE_VALIDATION_CANDIDATE = "validation_candidate"
 
 _EVIDENCE_TYPE_BY_ROLE = {
     "pain_discovery": EVIDENCE_TYPE_PAIN,
@@ -103,6 +106,30 @@ class EvidenceCluster:
     def discovery_only(self) -> bool:
         """Whether this cluster lacks demand or saturation validation evidence."""
         return not self.has_validation_evidence
+
+
+def classify_validation_gate(cluster: EvidenceCluster) -> str:
+    """Classify a cluster for read-only discovery/validation diagnostics.
+
+    This is intentionally not a scoring or filtering rule.  A complete
+    demand-plus-saturation cluster is merely a validation candidate; callers
+    still decide how, or whether, to use that information.
+    """
+    if cluster.validation_status == VALIDATION_STATUS_COMPLETE:
+        return GATE_VALIDATION_CANDIDATE
+    if cluster.validation_status == VALIDATION_STATUS_PARTIAL:
+        return GATE_NEEDS_VALIDATION
+    return GATE_DISCOVERY
+
+
+def classify_validation_gates(
+    clusters: Iterable[EvidenceCluster],
+) -> Dict[str, str]:
+    """Return deterministic topic-to-gate diagnostics without mutating clusters."""
+    return {
+        cluster.topic: classify_validation_gate(cluster)
+        for cluster in sorted(clusters, key=lambda item: item.topic)
+    }
 
 
 def normalize_topic(value: str) -> str:
