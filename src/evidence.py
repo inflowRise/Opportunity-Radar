@@ -17,6 +17,7 @@ EVIDENCE_TYPE_PAIN = "pain"
 EVIDENCE_TYPE_DEMAND = "demand"
 EVIDENCE_TYPE_SATURATION = "saturation"
 EVIDENCE_TYPE_DISCOVERY = "discovery"
+VALIDATION_EVIDENCE_TYPES = frozenset({EVIDENCE_TYPE_DEMAND, EVIDENCE_TYPE_SATURATION})
 
 _EVIDENCE_TYPE_BY_ROLE = {
     "pain_discovery": EVIDENCE_TYPE_PAIN,
@@ -65,6 +66,15 @@ class EvidenceCluster:
             for signal in self.signals
             if signal.engagement_velocity.get("momentum")
         }
+
+    @property
+    def validation_evidence_types(self) -> Set[str]:
+        """Return validation evidence types present in this cluster."""
+        return self.evidence_types.intersection(VALIDATION_EVIDENCE_TYPES)
+
+    @property
+    def has_validation_evidence(self) -> bool:
+        return bool(self.validation_evidence_types)
 
 
 def normalize_topic(value: str) -> str:

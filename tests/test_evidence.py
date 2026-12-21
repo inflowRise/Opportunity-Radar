@@ -100,3 +100,16 @@ class EvidenceAnnotationTests(unittest.TestCase):
 
         self.assertEqual(cluster.maximum_seen_count, 2)
         self.assertEqual(cluster.momentum_labels, {"new", "rising"})
+
+    def test_cluster_identifies_validation_evidence_without_gating(self):
+        signal = RawSignal(
+            "1", "Portable air purifier", "", "Google Trends", "u/1", "Facebook Ads",
+            source_role="demand_signal",
+        )
+
+        cluster = build_evidence_clusters(annotate_signals([signal]))[
+            "portable air purifier"
+        ]
+
+        self.assertTrue(cluster.has_validation_evidence)
+        self.assertEqual(cluster.validation_evidence_types, {"demand"})

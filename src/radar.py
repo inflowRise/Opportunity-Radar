@@ -178,6 +178,9 @@ class OpportunityRadar:
         corroborated_clusters = [
             cluster for cluster in clusters.values() if cluster.corroborated
         ]
+        validation_clusters = [
+            cluster for cluster in clusters.values() if cluster.has_validation_evidence
+        ]
         top_clusters = sorted(
             clusters.values(),
             key=lambda cluster: (
@@ -195,9 +198,10 @@ class OpportunityRadar:
             for cluster in top_clusters
         ) or "none"
         logger.info(
-            "Evidence clusters: %d total, %d corroborated; top: %s",
+            "Evidence clusters: %d total, %d corroborated, %d with validation evidence; top: %s",
             len(clusters),
             len(corroborated_clusters),
+            len(validation_clusters),
             top_cluster_summary,
         )
 
