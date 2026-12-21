@@ -241,6 +241,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(summary["complete_validation_cluster_count"], 0)
         self.assertEqual(summary["discovery_only_status_count"], 0)
         self.assertEqual(topics, [])
+        self.assertEqual(complete_topics, [])
 
     def test_report_counts_validation_statuses(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
@@ -254,4 +255,3 @@ class EvidenceAnnotationTests(unittest.TestCase):
 
         self.assertEqual(summary["partial_validation_status_count"], 2)
         self.assertEqual(summary["discovery_only_status_count"], 1)
-        self.assertEqual(complete_topics, [])
