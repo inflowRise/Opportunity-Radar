@@ -255,12 +255,13 @@ class OpportunityRadar:
             for cluster in top_clusters
         ) or "none"
         logger.info(
-            "Evidence summary: %d validated signals; clusters: %d total, %d corroborated, %d with validation evidence, %d complete validation, %d discovery-only, %d with negative evidence; top: %s",
+            "Evidence summary: %d validated signals; clusters: %d total, %d corroborated, %d with validation evidence, %d complete validation, %d partial validation, %d discovery-only, %d with negative evidence; top: %s",
             summary["validated_signal_count"],
             summary["cluster_count"],
             summary["corroborated_cluster_count"],
             summary["validation_cluster_count"],
             summary["complete_validation_cluster_count"],
+            summary["partial_validation_status_count"],
             summary["discovery_only_cluster_count"],
             summary["negative_evidence_cluster_count"],
             top_cluster_summary,
