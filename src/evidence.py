@@ -76,6 +76,11 @@ class EvidenceCluster:
     def has_validation_evidence(self) -> bool:
         return bool(self.validation_evidence_types)
 
+    @property
+    def discovery_only(self) -> bool:
+        """Whether this cluster lacks demand or saturation validation evidence."""
+        return not self.has_validation_evidence
+
 
 def normalize_topic(value: str) -> str:
     """Return a stable, conservative key for grouping similar signal titles."""

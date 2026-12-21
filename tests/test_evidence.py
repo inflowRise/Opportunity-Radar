@@ -113,3 +113,13 @@ class EvidenceAnnotationTests(unittest.TestCase):
 
         self.assertTrue(cluster.has_validation_evidence)
         self.assertEqual(cluster.validation_evidence_types, {"demand"})
+        self.assertFalse(cluster.discovery_only)
+
+    def test_cluster_without_validation_evidence_is_discovery_only(self):
+        signal = RawSignal("1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads")
+
+        cluster = build_evidence_clusters(annotate_signals([signal]))[
+            "portable air purifier"
+        ]
+
+        self.assertTrue(cluster.discovery_only)
