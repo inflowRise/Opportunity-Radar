@@ -43,6 +43,9 @@ data/cache/
 *.log
 logs/
 
+# Local development history
+docs/history.md
+
 # IDEs
 .vscode/
 .idea/

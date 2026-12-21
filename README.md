@@ -95,7 +95,7 @@ Opportunity-Radar/
 ├── scripts/                # Local radar runner, local Dropbox backup + Task Scheduler registration
 ├── AGENTS.md               # Authoritative workflow rules for IDEs & AI assistants
 ├── CLAUDE.md / GEMINI.md   # One-line bridges to AGENTS.md
-├── context.md              # Portable project context & verified state
+├── context.md              # Portable project context
 ├── .gitignore
 ├── requirements.txt
 ├── main.py                 # Production CLI entrypoint
@@ -321,7 +321,7 @@ requests.
 
 ## 🔐 Git Branching, Backups & Safe AI-Assisted Changes
 
-> **AI agents and IDE assistants:** [`AGENTS.md`](AGENTS.md) is the authoritative workflow instruction for this repository — work on `develop` first, test, and merge to `main` only via pull request after tests pass and the owner approves. It was added on **2026-12-15** (PR #5, merged to `main` at `c681482`; `develop` back-synced by PR #6), with one-line `CLAUDE.md` / `GEMINI.md` bridges so every IDE and AI tool loads the same rules.
+> **AI agents and IDE assistants:** [`AGENTS.md`](AGENTS.md) is the authoritative workflow instruction for this repository — work on `develop` first, test, and merge to `main` only via pull request after tests pass and the owner approves.
 
 The repository uses the following branch roles:
 
@@ -330,7 +330,7 @@ The repository uses the following branch roles:
 | `main` | Stable, recoverable baseline | Keep production-ready; avoid routine direct edits |
 | `develop` | Integration branch for ongoing work | AI agents and local development should make and test changes here first |
 
-Only `main` and `develop` are kept as long-lived branches. The original safeguards checkpoint commit `bb2f7426511c02d0f43ed9d76f6ecf7b5cb4c04a` (2026-12-14) remains in `main`'s history and in the verified Dropbox bundle; its temporary `backup/main-2026-12-14` branch was deleted on 2026-12-15 by owner decision after the independent backup and restore drill were verified. Short-lived feature branches are deleted after merging.
+Only `main` and `develop` are kept as long-lived branches. Short-lived feature branches are deleted after merging.
 
 ### Standard development workflow
 
@@ -340,9 +340,9 @@ Only `main` and `develop` are kept as long-lived branches. The original safeguar
 4. Review the diff and commit with a descriptive message.
 5. Use a pull request to move tested changes into `main`, and merge it only with the owner's explicit approval after required checks pass; protection is intended to govern the route to `main`, not prevent approved AI-assisted releases.
 
-### Main branch protection — enabled
+### Main branch protection
 
-A branch protection rule for `main` was created in GitHub on **2026-12-15** and **re-verified read-only in the GitHub settings UI on 2026-12-15 evening**: the saved `main` rule still applies to one branch with these options enabled:
+The saved `main` rule applies to one branch with these options enabled:
 
 - Require a pull request before merging.
 - Require the GitHub Actions status check named **`test`**, from `.github/workflows/test.yml` (runs `python run_test.py`).
@@ -353,9 +353,9 @@ A branch protection rule for `main` was created in GitHub on **2026-12-15** and 
 
 No approving review is required. This is a solo-maintained repository, and GitHub does not allow an author to approve their own PR. The repository owner can inspect and explicitly authorize an AI-assisted PR merge after required checks pass.
 
-The manual radar workflow (`run-radar`) is not a required PR check; scheduled live production runs happen locally on the owner's PC (see Scheduling above), not in GitHub Actions.
+Scheduled live production runs happen locally on the owner's PC (see Scheduling above), not in GitHub Actions.
 
-### Required CI check — verified
+### Required CI check
 
 The current `.github/workflows/test.yml` on both `main` and `develop`:
 
@@ -364,13 +364,7 @@ The current `.github/workflows/test.yml` on both `main` and `develop`:
 - Installs project dependencies on Python 3.11 and runs `python run_test.py`.
 - Also runs on pushes to `main` / `master` and supports manual dispatch.
 
-The required status check selected in the branch protection rule is **`test`**, matching the workflow job name. This was re-confirmed in the saved rule on **2026-12-15 evening**: "Require status checks to pass before merging" is enabled with `test` listed under "Status checks that are required".
-
-**PR-triggered validation — passed:** The required `test` job has run and passed on pull requests targeting `main`, including PR #1, PR #2, PR #3, and PR #5 (the `AGENTS.md` addition, merged 2026-12-15 after the PR reported clean with the required check satisfied). The gate is therefore proven end to end, not just configured.
-
-**Force-push and deletion safeguards — Step 6 verified:** In the saved rule, both `Allow force pushes` and `Allow deletions` are unchecked, and "Do not allow bypassing the above settings" is checked, so the rule applies to administrators as well (re-verified 2026-12-15 evening).
-
-**Verification note:** The rule details above were verified in the GitHub settings UI (creation screenshots on 2026-12-15, plus a read-only re-verification of the saved rule that evening). The connected GitHub integration cannot independently read the branch-protection API (403), so do not describe this as API-verified.
+The required status check selected in the branch protection rule is **`test`**, matching the workflow job name.
 
 To review or change the rule, open [Repository branch settings](https://github.com/inflowRise/Opportunity-Radar/settings/branches).
 
@@ -398,7 +392,7 @@ git push -u origin HEAD
 
 ### Recovery note
 
-The original checkpoint commit is `bb2f7426511c02d0f43ed9d76f6ecf7b5cb4c04a` in `main`'s history. Prefer a reviewed revert or recovery pull request when possible. Resetting and force-pushing `main` rewrites shared history and should be an emergency-only action after checking for newer work.
+Prefer a reviewed revert or recovery pull request when possible. Resetting and force-pushing `main` rewrites shared history and should be an emergency-only action after checking for newer work.
 
 ### Independent automated backup — local process, Dropbox storage
 
@@ -440,24 +434,9 @@ the local `.env`. Never put their values in the repository or chat.
 
 References: [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide) and [Dropbox API upload endpoint](https://www.dropbox.com/developers/documentation/http/documentation#files-upload).
 
-**History — earlier GitHub-hosted era (2026-12-15/16):** the backup
-originally ran as a GitHub Actions workflow (daily schedule, push and
-manual triggers, Actions secrets). That design was retired in favour
-of the local process above; a brief self-hosted-runner variant
-(2026-12-19) never executed because no runner was online, and its
-queued runs were abandoned. The evidence below is from the
-GitHub-hosted era and proves the bundle/retention logic the local
-script reuses.
-
-**Operational evidence (2026-12-15):** Manual `workflow_dispatch` run [#3 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49574424091) on `main` at commit `ebe26948`. The workflow created and verified the Git bundle, and Dropbox accepted `Facebook-Ad-Niche-20261215T152011Z-ebe26948e0fd-run49574424091.bundle` (78,615 bytes). The exact file was independently confirmed in `Apps/GitHub-Backup-1-Niche` (76.77 KB). This verifies a successful end-to-end manual backup.
-
-**Restore drill completed (2026-12-15):** The exact bundle above was downloaded from Dropbox (78,615 bytes; SHA-256 `2c5d172b5ab15c5b30cb34a282b52ff0f5628d317d9338bd31a733e2e3957f21`), passed `git bundle verify` (complete history, 6 refs), and was cloned into a clean isolated directory. Restored `HEAD`/`main` was `ebe26948e0fdbaeb46925e409cba61997eca0a42`, `git fsck --full --strict` was clean, and `python run_test.py` passed in a fresh venv with `requirements.txt` installed. Note: a plain clone checks out `main`; the other bundled refs are recovered with the fetch refspec shown below.
-
-**Trigger validation complete:** Push trigger verified 2026-12-15 — backup run [#4 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49585191194) automatically on the push to `main`. Scheduled trigger verified 2026-12-16 — run [#9 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49704790768) via `schedule` on `main` at commit `4812bf4`, starting 02:49 UTC (08:49 Bangladesh time, about 32 minutes after the 02:17 UTC schedule; GitHub schedules can be delayed). Dropbox accepted `Facebook-Ad-Niche-20261216T024933Z-4812bf409e07-run49704790768.bundle` (107,597 bytes), and retention kept 7 bundles (651.03 KiB) and deleted 0. The repository was renamed from `Facebook-Ad-Niche` to `Opportunity-Radar` on 2026-12-15 (old URLs redirect; never reuse the old name). The bundle filename prefix intentionally remains `Facebook-Ad-Niche` because the retention pattern matches it — do not change the prefix without dual-pattern retention first.
-
 #### Backup retention (Dropbox free tier, 2 GB)
 
-So backups cannot fill the 2 GB free-tier account, `scripts/dropbox_retention.py` runs after every successful upload and deletes old bundles from the app folder. A bundle is currently ~85 KB, so this is a guardrail for growth, not an emergency. Policy (owner-approved 2026-12-15):
+So backups cannot fill the 2 GB free-tier account, `scripts/dropbox_retention.py` runs after every successful upload and deletes old bundles from the app folder. A bundle is currently ~85 KB, so this is a guardrail for growth, not an emergency.
 
 | Kept | Rule |
 |---|---|
@@ -466,9 +445,9 @@ So backups cannot fill the 2 GB free-tier account, `scripts/dropbox_retention.py
 | Long-term | Newest backup of each of the last **8 ISO weeks** and each of the last **12 months** |
 | Hard caps | At most **40 bundles** and **512 MiB** total for this repository (25% of 2 GB); lowest-priority, oldest deleted first |
 
-A backup is a **milestone** (filename suffix `-milestone`) when it lands on `main` with a `v*`/`milestone*` tag, a `feat:`/`feature:`/`release:`/`milestone:` commit subject, or a change of 200+ lines across `src/`, `main.py`, or `config/` — i.e. a big change or feature upgrade, not a docs merge. The local daily run evaluates the same criteria (it is the only backup path), while duplicate-skip still prevents re-uploading an unchanged `main`. The restore-verified `ebe26948e0fd` bundle is pinned. Earlier big versions (`217f4a3` two-tab Sheets schema, `bb2f742` API-first scrapers) live inside every newer bundle's full history, so they need no separate bundle. Only files matching the exact bundle naming pattern are ever deleted, never the newest, just-uploaded, or pinned bundle; deletion uses `delete_v2` with `parent_rev`. `--retention-dry-run` reports deletions without deleting. Retention recognises both `-run<digits>` bundle names from the GitHub-hosted era and `-local<digits>` names from the local backup.
+A backup is a **milestone** (filename suffix `-milestone`) when it lands on `main` with a `v*`/`milestone*` tag, a `feat:`/`feature:`/`release:`/`milestone:` commit subject, or a change of 200+ lines across `src/`, `main.py`, or `config/` — i.e. a big change or feature upgrade, not a docs merge. The local daily run evaluates the same criteria (it is the only backup path), while duplicate-skip still prevents re-uploading an unchanged `main`. The pinned `ebe26948e0fd` bundle is never deleted. Only files matching the exact bundle naming pattern are ever deleted, never the newest, just-uploaded, or pinned bundle; deletion uses `delete_v2` with `parent_rev`. `--retention-dry-run` reports deletions without deleting. Retention recognises both `-run<digits>` bundle names from the GitHub-hosted era and `-local<digits>` names from the local backup.
 
-Retention listing uses the `files.metadata.read` Dropbox scope, which Dropbox enables automatically as a dependency of `files.content.write` (grey-checked in the App Console). The existing refresh token already carried it — the retention step verified live on 2026-12-15 and again in the scheduled run on 2026-12-16, with no re-authorization or secret change. `files.content.read` is not needed and stays unticked.
+Retention listing uses the `files.metadata.read` Dropbox scope, which Dropbox enables automatically as a dependency of `files.content.write` (grey-checked in the App Console). `files.content.read` is not needed and stays unticked.
 
 **Backup scope and limitations:** The Git bundle preserves committed Git history for `origin/main`, `origin/develop` and tags. It does not include local untracked/ignored files such as `.env` or `credentials.json`, Dropbox credentials, Google Sheets data, email records, or Git LFS objects. Keep secrets backed up separately and securely. This is a Git repository backup, not a full application/data backup.
 

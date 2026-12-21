@@ -6,29 +6,27 @@
 
 A portable, zero-cost-first pipeline for discovering emerging, currently under-served **Facebook Ads e-commerce niches** and **AI/Tech opportunities**. It collects public signals, scores opportunities, logs them to track-specific Google Sheet tabs (`FacebookAd` and `Tech`), and can send daily SMTP email digests.
 
-- **Repository:** https://github.com/inflowRise/Opportunity-Radar (renamed 2026-12-15 from `inflowRise/Facebook-Ad-Niche`; old URLs redirect — never reuse the old name, or redirects break)
+- **Repository:** https://github.com/inflowRise/Opportunity-Radar
 - **Default branch:** `main`
 - **Python:** 3.11
 - **Git author:** Use the local Git identity configured on each PC.
 
 ## 2. Branching, Backup & Release Safety
 
-### Branch roles (safeguards rollout: 2026-12-14)
+### Branch roles
 
 | Branch | Role | Handling |
 |---|---|---|
 | `main` | Stable release branch | Avoid routine direct commits; promote reviewed, tested work |
 | `develop` | Shared integration branch | Default destination for ongoing local and AI-assisted development |
 
-- Only `main` and `develop` are kept as long-lived branches (owner decision, 2026-12-15). Short-lived feature branches are deleted after merging.
-- The original safeguards checkpoint commit `bb2f7426511c02d0f43ed9d76f6ecf7b5cb4c04a` remains in `main`'s history and in the verified Dropbox bundle. Its temporary `backup/main-2026-12-14` branch was deleted on 2026-12-15 after the independent Dropbox backup (Step 7) and restore drill (Step 8) were verified.
+- Only `main` and `develop` are kept as long-lived branches. Short-lived feature branches are deleted after merging.
 - `develop` is created from `main` as the integration branch. Keep it current with deliberate merges; do not reset it casually.
-- A `main` branch protection rule was saved in GitHub on 2026-12-15. The independent Dropbox backup is documented under Step 7.
-- [`AGENTS.md`](AGENTS.md) was added on 2026-12-15 as the authoritative workflow instruction for every IDE and AI assistant on this project (Antigravity, VS Code, ChatGPT, Muse, Claude, Gemini, and any similar tool): work on `develop` first, run `python run_test.py`, and merge to `main` only via pull request after tests pass and the owner explicitly approves. It landed on `develop` at `596f9d2`, merged to `main` via PR #5 at `c681482`, and `develop` was back-synced via PR #6 to `3b8b2b8`. One-line `CLAUDE.md` / `GEMINI.md` bridges (`@AGENTS.md`) ensure tools that load their own instruction file still get the same rules.
+- [`AGENTS.md`](AGENTS.md) is the authoritative workflow instruction for every IDE and AI assistant on this project. Work on `develop` first, run `python run_test.py`, and merge to `main` only via pull request after tests pass and the owner explicitly approves.
 
-### `main` protection — enabled (2026-12-15)
+### `main` protection
 
-The saved rule pattern is exactly `main` and applies to one branch. It was **re-verified read-only in the GitHub settings UI on 2026-12-15 evening** (nothing changed), confirming all of the following are still enabled:
+The saved rule pattern is exactly `main` and applies to one branch:
 
 - Require a pull request before merging.
 - Require status check **`test`** from `.github/workflows/test.yml` (runs `python run_test.py`).
@@ -39,15 +37,9 @@ The saved rule pattern is exactly `main` and applies to one branch. It was **re-
 - No approving review is required; this is a solo-maintained repository, and GitHub does not permit self-approval. The owner can inspect and explicitly authorize an AI-assisted PR merge after required checks pass.
 - Do not select `run-radar`; it is the scheduled production job, not the PR verification gate.
 
-### Required CI check — verified
+### Required CI check
 
 The `.github/workflows/test.yml` file on both `main` and `develop` triggers on pull requests targeting `main` / `master`, defines a job named exactly `test`, installs dependencies on Python 3.11, and runs `python run_test.py`. This matches the required `test` status check selected in branch protection.
-
-**PR-triggered validation — passed:** The required `test` job ran and passed on the safeguards PRs ([PR #1 check](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49497724099), [PR #2 check](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49503684037), PR #3) and on PR #5 (the `AGENTS.md` addition, merged 2026-12-15 after the PR reported clean with the required check satisfied). This confirms the PR trigger, successful required job execution, and the merge gate end to end.
-
-**Step 6 — force-push and deletion protection:** In the saved rule, `Allow force pushes` and `Allow deletions` are unchecked and "Do not allow bypassing the above settings" is checked (applies to administrators; re-verified 2026-12-15 evening). Review at https://github.com/inflowRise/Opportunity-Radar/settings/branches.
-
-**Verification boundary:** Rule details were verified in the GitHub settings UI (creation screenshots plus a read-only re-verification of the saved rule on 2026-12-15 evening, confirming PR required, status checks required with `test` selected, branches up to date, no force pushes/deletions, no bypass). The connected GitHub integration cannot independently read the branch-protection API (403), so do not claim API verification.
 
 ### Required agent / developer behavior
 
@@ -87,15 +79,11 @@ git push -u origin HEAD
 
 ### Recovery
 
-Prefer a reviewed revert or recovery PR. The original checkpoint commit is `bb2f7426511c02d0f43ed9d76f6ecf7b5cb4c04a` in `main`'s history. Resetting `main` and force-pushing rewrites shared history; treat that as emergency-only, first checking whether newer commits or work must be preserved.
+Prefer a reviewed revert or recovery PR. Resetting `main` and force-pushing rewrites shared history; treat that as emergency-only, first checking whether newer commits or work must be preserved.
 
-### Step 7 — Independent automated backup (local process, Dropbox storage)
+### Independent automated backup (local process, Dropbox storage)
 
-Owner decision (2026-12-19): backups stay on Dropbox, but the backup
-process runs on the owner's own computer, **not GitHub Actions** — no
-hosted/self-hosted runner, no Actions schedule, no Actions secrets.
-
-Local design (implemented on `develop`, transition pending — see below):
+The backup process runs on the owner's own computer, **not GitHub Actions**:
 - Windows Task Scheduler task `OpportunityRadarBackup`, daily **20:15
   local** (after the 20:00 radar run), StartWhenAvailable catch-up
   once (never one queued run per missed day), WakeToRun, battery
@@ -124,34 +112,9 @@ Local design (implemented on `develop`, transition pending — see below):
   `DROPBOX_REFRESH_TOKEN`); app `GitHub-Backup-1-Niche`, App folder
   access, scopes `files.content.write` + `files.metadata.read`.
 
-**Transition state (honest, 2026-12-19):** the local code and docs
-are on `develop`; still pending on the owner's PC before this is
-operational — delete `.github/workflows/backup.yml` (and the old
-`.github/scripts/dropbox_retention.py`) locally, put the three
-`DROPBOX_*` values into the production `.env`, merge to `main` with
-owner approval, register `OpportunityRadarBackup`, and verify the
-first local upload on Dropbox. Until then `main` at `51870ea` is not
-yet backed up: the self-hosted variant merged earlier that day
-(PR #36) never executed — queued runs #29/#30 waited for a runner
-that was never online. Do not claim the local backup is operational
-until the first local upload is verified.
+**Recovery / rotation:** If Dropbox authorization must be rotated, authorize the same Dropbox app with OAuth 2 authorization-code flow and `token_access_type=offline`, then update all three values together in the local `.env`. Never expose their values in Git, documentation, logs, screenshots, or chat.
 
-**History — GitHub-hosted era (2026-12-15/16):** the backup
-originally ran as `.github/workflows/backup.yml` (daily 02:17 UTC,
-push to `main`, manual dispatch; `contents: read`; Actions secrets).
-Evidence below is from that era and proves the bundle/retention
-logic the local script reuses.
-
-**Operational proof (2026-12-15):** Manual workflow_dispatch run [#3 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49574424091) on `main` at commit `ebe26948`. The log confirms bundle creation and verification and Dropbox accepted `Facebook-Ad-Niche-20261215T152011Z-ebe26948e0fd-run49574424091.bundle` (78,615 bytes). The exact file was verified in Dropbox at `Apps/GitHub-Backup-1-Niche` (76.77 KB). Therefore the manual end-to-end backup path is operational.
-
-**Recovery / rotation:** If Dropbox authorization must be rotated, authorize the same Dropbox app with OAuth 2 authorization-code flow and `token_access_type=offline`, then update all three values together in the local `.env` (historically: Actions secrets). Never expose their values in Git, documentation, logs, screenshots, or chat.
-
-**Trigger validation complete:**
-- Push trigger: backup run [#4 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49585191194) automatically on the 2026-12-15 push to `main`.
-- Scheduled trigger: run [#9 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49704790768) via `schedule` on `main` (`4812bf4`) on 2026-12-16, starting 02:49 UTC / 08:49 Bangladesh time (about 32 minutes after the 02:17 UTC schedule — GitHub schedule delay). Dropbox accepted `Facebook-Ad-Niche-20261216T024933Z-4812bf409e07-run49704790768.bundle` (107,597 bytes); retention kept 7 bundles (651.03 KiB), deleted 0.
-- Post-rename manual run [#8 succeeded](https://github.com/inflowRise/Opportunity-Radar/actions/runs/49604383531) on 2026-12-15, confirming the backup survived the rename. Bundle filenames intentionally keep the `Facebook-Ad-Niche` prefix (retention pattern) — do not change it without dual-pattern retention first.
-
-**Backup retention (added 2026-12-15; verified live 2026-12-15/16):** Owner asked to limit Dropbox backups (2 GB free tier), keeping running versions plus main/milestone versions. Originally implemented in `.github/scripts/dropbox_retention.py` and run by `backup.yml`; now `scripts/dropbox_retention.py`, run by the local backup after each successful upload (recognising both `-run<digits>` and `-local<digits>` bundle names), unit-tested in `tests/test_backup_retention.py` (also run by the required `test` CI job). Keep the union of: latest 14 sequential backups; latest 12 milestone backups (newest bundle per milestone commit) plus pinned `ebe26948e0fd` (restore-verified, never auto-deleted); newest backup per ISO week for 8 weeks; newest per month for 12 months. Hard caps: 40 bundles and 512 MiB total for this repo (25% of 2 GB); lowest-priority/oldest deleted first; newest, just-uploaded, and pinned never deleted; only exact-pattern bundle files in the app-folder root are touched, deleted via `delete_v2` with `parent_rev`. Milestone = `-milestone` filename suffix, earned (push/manual in the GitHub era; the local daily run evaluates it too) by a `v*`/`milestone*` tag on HEAD, a `feat:`/`feature:`/`release:`/`milestone:` subject in HEAD or the merged commits, or 200+ changed lines in `src/`/`main.py`/`config/` vs the first parent (validated against history: `bb2f742` = 553 lines, `217f4a3` = 284, docs merges = 0; those early big versions are inside every newer bundle's history). Retention dry-run is `--retention-dry-run` locally (historically a manual-dispatch input). Retention was verified live in the GitHub-hosted era (2026-12-15/16), so the refresh token already carries `files.metadata.read`; the local path still needs its first verified upload (see transition state above).
+**Backup retention:** `scripts/dropbox_retention.py` keeps the latest 14 sequential backups, the latest 12 milestone backups plus pinned bundles, the newest backup per ISO week for 8 weeks, and the newest per month for 12 months. Hard caps are 40 bundles and 512 MiB.
 
 **Scope:** Git bundle covers committed Git history for `origin/main`, `origin/develop` and tags. It excludes local ignored/untracked files (including `.env` and `credentials.json`), Dropbox credentials, external Google Sheets/email data, and Git LFS objects. Back up those separately and securely. This is not a full application/data backup.
 
@@ -167,17 +130,6 @@ git fetch origin 'refs/remotes/origin/*:refs/heads/restored/*'
 git branch -a
 ```
 
-### Step 8 — Repository restore and recovery drill (completed 2026-12-15)
-
-Evidence, using the exact bundle from manual backup run #3 (`Facebook-Ad-Niche-20261215T152011Z-ebe26948e0fd-run49574424091.bundle`, downloaded from `Apps/GitHub-Backup-1-Niche`, 78,615 bytes, SHA-256 `2c5d172b5ab15c5b30cb34a282b52ff0f5628d317d9338bd31a733e2e3957f21`):
-
-- `git bundle verify` passed: complete history, 6 refs (`main`/`HEAD` at `ebe26948e0fdbaeb46925e409cba61997eca0a42`, `backup/main-2026-12-14` at `bb2f742`, `develop` at `372f559` as of backup time, `fix/dropbox-upload-diagnostics` at `2da80d4`).
-- A clean clone from the bundle into an isolated directory succeeded; restored `HEAD` was `ebe26948e0fdbaeb46925e409cba61997eca0a42` and `git fsck --full --strict` reported no errors.
-- A plain clone checks out only `main`; the remaining bundled refs were recovered as local branches with `git fetch origin 'refs/remotes/origin/*:refs/heads/restored/*'`.
-- `python run_test.py` passed (exit 0, all 5 steps) in a fresh venv with `requirements.txt` installed. The drill ran on Python 3.12.3; CI remains the Python 3.11 reference.
-- The original downloaded bundle and the real repository were not modified during the drill.
-
-Step 8 completion criteria are therefore met, and scheduled-trigger and push-trigger backup validation were complete for the GitHub-hosted era (see Step 7 history; the local backup still needs its first verified upload).
 
 ## 3. Multi-PC Development Workflow
 
@@ -233,7 +185,7 @@ excluded from niche scoring.
 
 ### GitHub Actions
 - `.github/workflows/test.yml` — Offline CI verification.
-- No GitHub workflow runs the radar pipeline (the former manual `radar.yml` was removed 2026-12-20). Scheduled live runs happen locally on the owner's PC from a `main` production worktree (see `AGENTS.md`, "Public code, local production run").
+- No GitHub workflow runs the radar pipeline. Scheduled live runs happen locally on the owner's PC from a `main` production worktree (see `AGENTS.md`, "Public code, local production run").
 - `scripts/run-local.ps1` — Local production runner (lock, log, fast-forward pull of `main`, sheets cache backend, timeout, once-per-day live guard: a successful live run records its date in `logs/last-successful-live-run.txt` and a later live invocation the same day skips cleanly, so a missed-start catch-up is never followed by a second append that day; failed runs record nothing, dry-runs are unblocked, `-Live -Force` is the deliberate re-run escape hatch). `scripts/register-local-task.ps1` — registers the daily Windows Task Scheduler task (wake from sleep, catch up once if missed regardless of days missed, no overlap, no auto-restart).
 
 ## 6. Standard Verification Commands
