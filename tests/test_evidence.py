@@ -23,6 +23,19 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(cluster.independent_source_count, 2)
         self.assertTrue(cluster.corroborated)
 
+    def test_repeated_signals_from_one_source_are_not_corroborated(self):
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Reddit", "u/2", "Facebook Ads"),
+        ]
+
+        cluster = build_evidence_clusters(annotate_signals(signals))[
+            "portable air purifier"
+        ]
+
+        self.assertEqual(cluster.independent_source_count, 1)
+        self.assertFalse(cluster.corroborated)
+
     def test_normalize_topic_removes_punctuation_and_stop_words(self):
         self.assertEqual(
             normalize_topic("How to Find Better Sleep-Tracking Tools!"),
