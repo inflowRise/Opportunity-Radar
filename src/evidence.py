@@ -58,6 +58,17 @@ class EvidenceCluster:
         return self.independent_source_count >= 2
 
     @property
+    def unique_url_count(self) -> int:
+        """Return the number of distinct non-empty signal URLs."""
+        return len({signal.url for signal in self.signals if signal.url})
+
+    @property
+    def duplicate_url_count(self) -> int:
+        """Return repeated non-empty URLs, a diagnostic for copied evidence."""
+        url_count = sum(1 for signal in self.signals if signal.url)
+        return max(0, url_count - self.unique_url_count)
+
+    @property
     def maximum_seen_count(self) -> int:
         """Return the strongest historical signal count in this cluster."""
         return max(

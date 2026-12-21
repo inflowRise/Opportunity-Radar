@@ -144,6 +144,19 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(cluster.maximum_seen_count, 2)
         self.assertEqual(cluster.momentum_labels, {"new", "rising"})
 
+    def test_cluster_exposes_exact_duplicate_url_diagnostics(self):
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item", "Facebook Ads"),
+            RawSignal("3", "Portable air purifier", "", "Trends", "https://example.test/trend", "Facebook Ads"),
+            RawSignal("4", "Portable air purifier", "", "Missing URL", "", "Facebook Ads"),
+        ]
+
+        cluster = build_evidence_clusters(signals)["portable air purifier"]
+
+        self.assertEqual(cluster.unique_url_count, 2)
+        self.assertEqual(cluster.duplicate_url_count, 1)
+
     def test_cluster_exposes_read_only_freshness_diagnostics(self):
         signals = [
             RawSignal(
