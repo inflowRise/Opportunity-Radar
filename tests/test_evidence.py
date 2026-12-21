@@ -217,4 +217,5 @@ class EvidenceAnnotationTests(unittest.TestCase):
 
         self.assertEqual(summary["cluster_count"], 0)
         self.assertEqual(summary["validated_signal_count"], 0)
+        self.assertEqual(summary["complete_validation_cluster_count"], 0)
         self.assertEqual(topics, [])
