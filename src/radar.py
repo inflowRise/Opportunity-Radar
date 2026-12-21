@@ -241,6 +241,9 @@ class OpportunityRadar:
             ],
             "discovery_only_cluster_count": len(discovery_only_clusters),
             "negative_evidence_cluster_count": len(negative_evidence_clusters),
+            "duplicate_url_count": sum(
+                cluster.duplicate_url_count for cluster in clusters.values()
+            ),
         }
         corroborated_topics = sorted(cluster.topic for cluster in corroborated_clusters)
         complete_validation_topics = sorted(

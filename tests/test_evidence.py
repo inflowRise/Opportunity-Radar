@@ -303,6 +303,17 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(complete_topics, [])
         self.assertEqual(source_counts, {"portable air purifier": 2})
 
+    def test_radar_evidence_summary_counts_duplicate_urls(self):
+        radar = OpportunityRadar(dry_run=True, mock_mode=True)
+        signals = [
+            RawSignal("1", "Portable air purifier", "", "Reddit", "https://example.test/item", "Facebook Ads"),
+            RawSignal("2", "Portable air purifier", "", "Mirror", "https://example.test/item", "Facebook Ads"),
+        ]
+
+        summary, _, _, _ = radar.log_evidence_summary(signals)
+
+        self.assertEqual(summary["duplicate_url_count"], 1)
+
     def test_empty_evidence_summary_is_stable(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
 
