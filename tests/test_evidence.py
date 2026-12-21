@@ -176,10 +176,11 @@ class EvidenceAnnotationTests(unittest.TestCase):
             RawSignal("2", "Portable air purifier", "", "Meta", "u/2", "Facebook Ads", source_role="saturation_check"),
         ])
 
-        summary, _, complete_topics = radar.log_evidence_summary(signals)
+        summary, _, complete_topics, source_counts = radar.log_evidence_summary(signals)
 
         self.assertEqual(summary["complete_validation_cluster_count"], 1)
         self.assertEqual(complete_topics, ["portable air purifier"])
+        self.assertEqual(source_counts, {"portable air purifier": 2})
 
     def test_radar_orders_multiple_corroborated_topics_deterministically(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
@@ -190,9 +191,10 @@ class EvidenceAnnotationTests(unittest.TestCase):
             RawSignal("4", "Apple filter", "", "Trends", "u/4", "Facebook Ads"),
         ])
 
-        _, topics, _ = radar.log_evidence_summary(signals)
+        _, topics, _, source_counts = radar.log_evidence_summary(signals)
 
         self.assertEqual(topics, ["apple filter", "zebra filter"])
+        self.assertEqual(source_counts, {"apple filter": 2, "zebra filter": 2})
 
     def test_cluster_without_validation_evidence_is_discovery_only(self):
         signal = RawSignal("1", "Portable air purifier", "", "Reddit", "u/1", "Facebook Ads")
@@ -238,16 +240,17 @@ class EvidenceAnnotationTests(unittest.TestCase):
             RawSignal("2", "Portable air purifier", "", "Google Trends", "u/2", "Facebook Ads"),
         ])
 
-        summary, topics, complete_topics = radar.log_evidence_summary(signals)
+        summary, topics, complete_topics, source_counts = radar.log_evidence_summary(signals)
 
         self.assertEqual(summary["corroborated_cluster_count"], 1)
         self.assertEqual(topics, ["portable air purifier"])
         self.assertEqual(complete_topics, [])
+        self.assertEqual(source_counts, {})
 
     def test_empty_evidence_summary_is_stable(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
 
-        summary, topics, complete_topics = radar.log_evidence_summary([])
+        summary, topics, complete_topics, source_counts = radar.log_evidence_summary([])
 
         self.assertEqual(summary["cluster_count"], 0)
         self.assertEqual(summary["validated_signal_count"], 0)
@@ -255,6 +258,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
         self.assertEqual(summary["discovery_only_status_count"], 0)
         self.assertEqual(topics, [])
         self.assertEqual(complete_topics, [])
+        self.assertEqual(source_counts, {})
 
     def test_report_counts_validation_statuses(self):
         radar = OpportunityRadar(dry_run=True, mock_mode=True)
@@ -264,7 +268,7 @@ class EvidenceAnnotationTests(unittest.TestCase):
             RawSignal("3", "Discovery only", "", "Reddit", "u/3", "Facebook Ads"),
         ])
 
-        summary, _, _ = radar.log_evidence_summary(signals)
+        summary, _, _, _ = radar.log_evidence_summary(signals)
 
         self.assertEqual(summary["partial_validation_status_count"], 2)
         self.assertEqual(summary["discovery_only_status_count"], 1)

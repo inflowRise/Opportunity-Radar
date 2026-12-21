@@ -238,6 +238,10 @@ class OpportunityRadar:
         complete_validation_topics = sorted(
             cluster.topic for cluster in complete_validation_clusters
         )
+        corroborated_topic_source_counts = {
+            cluster.topic: cluster.independent_source_count
+            for cluster in sorted(corroborated_clusters, key=lambda item: item.topic)
+        }
         top_clusters = sorted(
             clusters.values(),
             key=lambda cluster: (
@@ -266,7 +270,12 @@ class OpportunityRadar:
             summary["negative_evidence_cluster_count"],
             top_cluster_summary,
         )
-        return summary, corroborated_topics, complete_validation_topics
+        return (
+            summary,
+            corroborated_topics,
+            complete_validation_topics,
+            corroborated_topic_source_counts,
+        )
 
     def score_opportunities(self, signals: List[RawSignal]) -> List[Opportunity]:
         """Synthesizes raw signals into high-potential scored opportunities."""
@@ -355,6 +364,7 @@ class OpportunityRadar:
             evidence_summary,
             corroborated_topics,
             complete_validation_topics,
+            corroborated_topic_source_counts,
         ) = self.log_evidence_summary(signals)
 
         # 2. Score with AI Fallback Engine
@@ -375,6 +385,7 @@ class OpportunityRadar:
             evidence_summary=evidence_summary,
             corroborated_topics=corroborated_topics,
             complete_validation_topics=complete_validation_topics,
+            corroborated_topic_source_counts=corroborated_topic_source_counts,
         )
 
         logger.info(f"============================================================")
