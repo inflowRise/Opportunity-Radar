@@ -500,7 +500,10 @@ filtering remain unchanged until that behavior is designed and tested.
 ### Signal-quality review rubric
 
 Before changing scoring or filtering, review a sample of clusters using the
-same labels each time. Record one row per cluster with:
+same labels each time. Record one row per cluster with the following fields.
+
+A blank CSV template is available at
+`docs/signal-quality-review-template.csv`.
 
 `run_date, topic, usefulness, novelty, commercial_intent, source_independence,
 freshness, validation_status, duplicate_concern, notes`
