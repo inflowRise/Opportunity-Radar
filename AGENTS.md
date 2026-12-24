@@ -6,6 +6,10 @@ and any similar tool, now or in the future). Read `context.md` for
 project state and `README.md` for setup. If any file conflicts with
 this one on workflow, this file wins — stop and ask the owner.
 
+For reusable, project-neutral engineering practices, also read
+`DEVELOPMENT_PRINCIPLES.md`. These general principles supplement,
+but never override, the project-specific rules below.
+
 ## Branch policy
 
 - `main` is the stable, protected release branch. Never commit,

@@ -95,6 +95,7 @@ Opportunity-Radar/
 ├── scripts/                # Local radar runner, local Dropbox backup + Task Scheduler registration
 ├── AGENTS.md               # Authoritative workflow rules for IDEs & AI assistants
 ├── CLAUDE.md / GEMINI.md   # One-line bridges to AGENTS.md
+├── DEVELOPMENT_PRINCIPLES.md # Reusable project-neutral development best practices
 ├── context.md              # Portable project context
 ├── .gitignore
 ├── requirements.txt
