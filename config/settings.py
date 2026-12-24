@@ -27,7 +27,6 @@ from config.constants import (
     DEFAULT_HACKER_NEWS_SIGNAL_LIMIT,
     DEFAULT_MAX_OPPORTUNITIES_PER_RUN,
     DEFAULT_META_AD_LIBRARY_SEED_KEYWORDS,
-    DEFAULT_META_API_VERSION,
     DEFAULT_MIN_NET_SCORE_ALERT,
     DEFAULT_OPENROUTER_MODEL,
     DEFAULT_PRODUCT_HUNT_SIGNAL_LIMIT,
@@ -317,18 +316,7 @@ class Settings:
         default_factory=lambda: _env_str("TELEGRAM_CHAT_ID")
     )
 
-    # API-first scraper credentials. Meta's public links remain available
-    # for manual research without a token, but they are not measured API
-    # signals and are excluded from niche scoring.
-    meta_access_token: Optional[str] = field(
-        default_factory=lambda: _env_str("META_ACCESS_TOKEN")
-        or _env_str("META_AD_LIBRARY_ACCESS_TOKEN")
-    )
-    meta_api_version: str = field(
-        default_factory=lambda: _env_str(
-            "META_API_VERSION", DEFAULT_META_API_VERSION
-        )
-    )
+    # API-first scraper credentials.
     serpapi_api_key: Optional[str] = field(
         default_factory=lambda: _env_str("SERPAPI_API_KEY")
     )

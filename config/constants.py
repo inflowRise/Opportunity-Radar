@@ -30,10 +30,6 @@ SOURCE_ROLE_DEMAND_SIGNAL = "demand_signal"
 SOURCE_ROLE_SATURATION_CHECK = "saturation_check"
 SOURCE_ROLE_PAIN_DISCOVERY = "pain_discovery"
 
-# RawSignal metadata key used to prevent public-link-only Meta records from
-# being scored as measured advertising data.
-META_API_MEASURED_METADATA_KEY = "api_measured"
-
 # Google Sheets worksheet defaults. Do not rename the live tabs casually:
 # existing data and routing depend on these names.
 DEFAULT_GOOGLE_SHEET_WORKSHEET = "FacebookAd"
@@ -49,7 +45,6 @@ DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_OPENROUTER_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
 DEFAULT_SMTP_HOST = "smtp.gmail.com"
 DEFAULT_SMTP_PORT = 587
-DEFAULT_META_API_VERSION = "v27.0"
 DEFAULT_COUNTRY_CODE = "US"
 
 # Pipeline defaults.

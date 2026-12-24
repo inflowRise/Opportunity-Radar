@@ -167,49 +167,14 @@ fall back to named defaults in `config/constants.py` /
 `YOUTUBE_API_KEY` (optional; the YouTube source is skipped without it),
 `YOUTUBE_SEED_KEYWORDS`, `YOUTUBE_REGION_CODE`, `YOUTUBE_SIGNAL_LIMIT`,
 `YOUTUBE_RESULTS_PER_KEYWORD`, `YOUTUBE_LOOKBACK_DAYS`,
-`META_ACCESS_TOKEN`, `META_API_VERSION`, `META_AD_LIBRARY_COUNTRY`,
-and `META_AD_LIBRARY_SEED_KEYWORDS`.
+`META_AD_LIBRARY_COUNTRY`, and `META_AD_LIBRARY_SEED_KEYWORDS`.
 
-#### Meta Ads Library API (optional)
+#### Meta Ad Library (Public Links)
 
-The Meta source uses the official `/{version}/ads_archive` Graph API
-endpoint. To enable measured Meta data locally:
-
-1. Follow Meta's Ad Library API setup and obtain a valid access token
-   authorized for the Ads Library API.
-2. Put the token only in your gitignored `.env`:
-
-```env
-META_ACCESS_TOKEN=your_meta_access_token
-META_API_VERSION=v27.0
-META_AD_LIBRARY_COUNTRY=US
-META_AD_LIBRARY_SEED_KEYWORDS=pain relief patch,posture corrector
-```
-
-`META_API_VERSION` defaults to `v27.0` and can be overridden for a
-documented Meta API version. `META_AD_LIBRARY_COUNTRY` and
-`META_AD_LIBRARY_SEED_KEYWORDS` remain configurable. Never commit a real
-access token.
-
-Without `META_ACCESS_TOKEN`, the scraper keeps public Ad Library links
-available for manual research, but those records are marked
-`api_measured=false` and are excluded from niche scoring. Failed API
-requests are also public-link-only; they are never converted into
-successful measurements.
-
-Meta's Ads Archive API has an important geographic limitation: commercial
-ads that did not reach any EU location are not returned by the API, except
-for social issues, elections and politics ads. Therefore the integration
-does not claim complete commercial advertising coverage for the USA, UK,
-Bangladesh or any other country. The limitation is included in signal
-metadata and descriptive text.
-
-Measured Meta signals support saturation and competitor research only.
-They summarize active ad samples, advertiser diversity, creative
-variation, available ad copy/titles/delivery dates and publisher
-platforms. They do not claim spend, impressions, conversions or
-profitability. A successful zero-result response is also not proof of low
-competition.
+The Meta Ad Library source generates public Meta Ad Library search links
+for each configured keyword (`META_AD_LIBRARY_SEED_KEYWORDS`) and
+country (`META_AD_LIBRARY_COUNTRY`) for manual competitor and saturation
+research.
 
 > **Google Service Account Note:** For local runs, keep your
 > service-account JSON in the gitignored `credentials.json` file. For

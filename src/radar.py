@@ -37,7 +37,6 @@ from src.sheets import GoogleSheetsClient, MockSheetsLogger
 from src.alerting import EmailNotifier, TelegramNotifier
 from config.constants import (
     ALERT_SENT_YES,
-    META_API_MEASURED_METADATA_KEY,
     MOCK_SIGNALS_FILENAME,
     TEXT_ENCODING,
     TRACK_AI_TECH,
@@ -307,18 +306,7 @@ class OpportunityRadar:
         if not signals:
             return []
 
-        measured_signals = [
-            signal
-            for signal in signals
-            if signal.metadata.get(META_API_MEASURED_METADATA_KEY, True)
-        ]
-        if not measured_signals:
-            # Public/manual-only records are useful research links, but must
-            # not become scored opportunities without measured evidence.
-            logger.info("No measured API signals available for scoring.")
-            return []
-
-        opportunities = self.scoring_engine.score_signals(measured_signals)
+        opportunities = self.scoring_engine.score_signals(signals)
 
         # Sort descending by Net Opportunity Score
         opportunities.sort(key=lambda o: o.net_opportunity_score, reverse=True)
